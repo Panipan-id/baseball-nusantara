@@ -41,8 +41,9 @@ export function drawFan(ctx: Ctx, f: Fan, up: number, flag: boolean): void {
 }
 /** Penonton duduk digambar sekali di atas ilustrasi. Malam sedikit lebih gelap supaya menyatu. */
 export function seatCrowd(ctx: Ctx, id: string): void {
+  const m = ctx.canvas.width / ART.w
   // Tulisan spanduk yang terpotong di tepi gambar disambung agar terbaca saat ilustrasi diulang.
-  for (const [from, w, to] of ({ 'nasional-malam': [[85, 78, 0], [172, 78, 1522]], 'nasional-siang': [[244, 54, 1546], [298, 54, 0]] } as Record<string, number[][]>)[id] ?? []) ctx.drawImage(ctx.canvas, from!, 508, w!, 38, to!, 508, w!, 38)
+  for (const [from, w, to] of ({ 'nasional-malam': [[85, 78, 0], [172, 78, 1522]], 'nasional-siang': [[244, 54, 1546], [298, 54, 0]] } as Record<string, number[][]>)[id] ?? []) ctx.drawImage(ctx.canvas, from! * m, 508 * m, w! * m, 38 * m, to!, 508, w!, 38)
   // Papan pada gambar menyebut dua klub tertentu; diganti nama stadion agar benar untuk semua laga.
   if (id === 'gelora') { ctx.fillStyle = '#1b2f45'; ctx.fillRect(667, 485, 268, 25); ctx.fillStyle = '#f4f1ea'; ctx.font = '400 19px "Lilita One"'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('GELORA NUSANTARA', 801, 498) }
   const t = themeOf(id); if (t.packed) return
@@ -67,12 +68,13 @@ export function bend(project: Proj, x0: number, x1: number): Bend {
 }
 /** Tribun, spanduk, dan cakrawala ilustrasi dilukis kolom demi kolom mengikuti lengkung pagar. */
 export function paintStands(ctx: Ctx, art: CanvasImageSource & { width: number }, b: Bend, step: number, top: number, mirror = false): void {
-  const SKY = 322
+  // Koordinat memakai tata letak 1600; `m` mengubahnya ke piksel gambar yang sebenarnya.
+  const SKY = 322, m = art.width / ART.w, put = (sx: number, sy: number, sw: number, sh: number, x: number, y: number, w: number, h: number): void => ctx.drawImage(art, sx * m, sy * m, sw * m, sh * m, x, y, w, h)
   for (let x = b.x0; x < b.x1; x += step) {
     const raw = b.u(x), u = ((raw % ART.w) + ART.w) % ART.w, s = b.k(x), y = b.foot(x), w = Math.max(1, step / (s * 1.08)), h = Math.min(ART.foot, (y - top) / s)
-    ctx.drawImage(art, Math.min(u, ART.w - w), ART.foot - h, w, h, x, y - h * s, step + 0.35, h * s + 0.6)
-    if (mirror && (raw < 0 || raw >= ART.w) && h > ART.foot - SKY) { const v = ART.foot - h; ctx.drawImage(art, Math.max(0, ART.w - u - w), v, w, SKY - v, x, y - h * s, step + 0.35, (SKY - v) * s + 0.4) }
+    put(Math.min(u, ART.w - w), ART.foot - h, w, h, x, y - h * s, step + 0.35, h * s + 0.6)
+    if (mirror && (raw < 0 || raw >= ART.w) && h > ART.foot - SKY) { const v = ART.foot - h; put(Math.max(0, ART.w - u - w), v, w, SKY - v, x, y - h * s, step + 0.35, (SKY - v) * s + 0.4) }
     // Langit di atas tepi gambar diteruskan dengan warna baris teratasnya.
-    if (y - h * s > top) ctx.drawImage(art, Math.min(u, ART.w - w), 1, w, 1, x, top, step + 0.35, y - h * s - top + 0.8)
+    if (y - h * s > top) put(Math.min(u, ART.w - w), 1, w, 1, x, top, step + 0.35, y - h * s - top + 0.8)
   }
 }

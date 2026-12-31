@@ -55,7 +55,7 @@ export async function sharpen(buf, w0, h0, { up = 5, out = 3.5, hole = 40, trim 
   return opaque ? (await sharp(im).extract({ left: cut, top: cut, width: meta.w - cut * 2, height: meta.h - cut * 2 }).png().toBuffer()) : (await sharp(im).trim({ background: { r: 0, g: 0, b: 0, alpha: 0 }, threshold: 1 }).png().toBuffer())
 }
 
-/** Tiap tugas `{ buf, w, h, opt, file, quality }` dikerjakan di inti prosesor lain lalu disimpan sebagai webp. */
+/** Tiap tugas `{ buf, w, h, opt, file, quality, overlay }` dikerjakan di inti prosesor lain lalu disimpan sebagai webp. */
 export async function sharpenAll(jobs) {
   const list = [...jobs], n = Math.min(list.length, Math.max(1, availableParallelism() - 2))
   await Promise.all(Array.from({ length: n }, () => new Promise((ok, no) => {
@@ -63,4 +63,4 @@ export async function sharpenAll(jobs) {
     w.on('message', next); w.on('error', no); next()
   })))
 }
-if (!isMainThread) parentPort.on('message', async (j) => { const opt = { ...j.opt, asli: j.opt?.asli && Buffer.from(j.opt.asli) }; await sharp(await sharpen(Buffer.from(j.buf), j.w, j.h, opt)).webp({ quality: j.quality ?? 88, alphaQuality: 95 }).toFile(j.file); parentPort.postMessage('ok') })
+if (!isMainThread) parentPort.on('message', async (j) => { const opt = { ...j.opt, asli: j.opt?.asli && Buffer.from(j.opt.asli) }; await sharp(await sharpen(Buffer.from(j.buf), j.w, j.h, opt)).composite(j.overlay ? [{ input: Buffer.from(j.overlay) }] : []).webp({ quality: j.quality ?? 88, alphaQuality: 95 }).toFile(j.file); parentPort.postMessage('ok') })

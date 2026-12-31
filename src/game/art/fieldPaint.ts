@@ -21,7 +21,7 @@ export function paintField(ctx: Ctx, id: string, backdrop: HTMLImageElement | nu
   ctx.fillStyle = T.night ? '#152a45' : '#1f72e4'; ctx.fillRect(PAINT.x, PAINT.y, PAINT.w, PAINT.h)
   FANS.length = 0
   if (backdrop) {
-    const c = document.createElement('canvas'); c.width = ART.w; c.height = ART.foot; const q = c.getContext('2d')!; q.drawImage(backdrop, 0, 0)
+    const c = document.createElement('canvas'), m = backdrop.width / ART.w; c.width = backdrop.width; c.height = Math.round(ART.foot * m); const q = c.getContext('2d')!; q.drawImage(backdrop, 0, 0); q.scale(m, m)
     seatCrowd(q, id)
     paintStands(ctx, c, B, 1 / res, PAINT.y, T.mirror)
     for (const f of crowdOf(id)) for (const o of [-ART.w, 0, ART.w]) { const p = B.at(f.x + o, f.y); if (p) FANS.push({ ...f, x: p.x, y: p.y, s: f.s * p.k }) }

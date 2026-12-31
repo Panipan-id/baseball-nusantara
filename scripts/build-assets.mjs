@@ -4,6 +4,7 @@ import sharp from 'sharp'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { HEROES, buildLayers, dressUp, headOnly, toSharp } from './layers.mjs'
 import { sharpenAll } from './sharpen.mjs'
+import { SIGNS } from './signs.mjs'
 import { SQUAD, headless, squadFigure, squadHeads } from './squad.mjs'
 import { PATTERN, TILES } from './wardrobe.mjs'
 import { loadSheet, keyOut, splitByCenters } from './sheet.mjs'
@@ -116,31 +117,36 @@ function patchRow(img, x0, y0, x1, y1) {
 function fillRect(img, x0, y0, x1, y1, rgb) { for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) { const i = (y * img.w + x) * 4; for (let c = 0; c < 3; c++) img.data[i + c] = rgb[c] } }
 
 const STADIUMS = { 3: 'festival', 4: 'candi', 5: 'pelabuhan', 6: 'nasional-malam', 7: 'nasional-siang', 8: 'gelora' }
+/** Stadion disimpan 2400 piksel, 1,5 kali koordinat tata letak 1600 yang dipakai game. */
+const LEBAR = 2400, M = LEBAR / 1600
 async function stadiums() {
+  const kerja = [], tambah = (img, name) => kerja.push({ buf: img.data, w: img.w, h: img.h, opt: { up: 3, out: LEBAR / img.w, opaque: true, steps: 8, sigma: 1, rho: 2.2 }, file: `${OUT}/stadiums/${name}.webp`, quality: 84, overlay: SIGNS[name] })
   await mkdir(`${OUT}/stadiums`, { recursive: true })
   await Promise.all(Object.entries(STADIUMS).map(async ([f, name]) => {
     const img = await loadSheet(`art-source/${f}.webp`)
     if (name === 'festival') for (const r of [[318, 570, 418, 652], [440, 544, 530, 604], [572, 590, 640, 660], [670, 556, 762, 602], [758, 568, 828, 648]]) { patchRow(img, ...r) }
     if (name === 'festival') for (let x = 306; x < 416; x++) for (const X of [x, 1199 - x]) { const mid = 569 + x * 0.2115, t = 3 + x * 0.0045; for (let y = Math.floor(mid - t - 1); y <= mid + t + 1; y++) { const a = Math.max(0, Math.min(1, t + 0.5 - Math.abs(y - mid))), i = (y * img.w + X) * 4; for (let c = 0; c < 3; c++) img.data[i + c] = img.data[i + c] * (1 - a) + [246, 240, 228][c] * a } }
     if (name === 'nasional-siang') { fillRect(img, 655, 208, 699, 224, [235, 235, 235]); fillRect(img, 655, 237, 699, 254, [176, 30, 36]); fillRect(img, 655, 266, 699, 283, [235, 235, 235]); fillRect(img, 650, 297, 699, 313, [176, 30, 36]) }
-    await sharp(img.data, { raw: { width: img.w, height: img.h, channels: 4 } }).removeAlpha().resize({ width: 1600, kernel: 'lanczos3' }).sharpen({ sigma: 0.7 }).webp({ quality: 84 }).toFile(`${OUT}/stadiums/${name}.webp`)
+    tambah(img, name)
   }))
+  tambah(await loadSheet('art-source/10.webp'), 'ruang-latihan')
+  await sharpenAll(kerja)
   // Lambang di rumput dipisahkan dari ilustrasi untuk kamera lapangan: [x, y, lebar, tinggi, gelap/terang, warna].
-  await Promise.all(Object.entries({ candi: [440, 606, 720, 190, -1, [44, 104, 58]], festival: [296, 612, 1008, 172, 1, [178, 194, 104]], 'nasional-malam': [250, 616, 1100, 182, 1, [40, 184, 104]] }).map(async ([id, [left, top, width, height, sign, tint]]) => {
-    const { data } = await sharp(`${OUT}/stadiums/${id}.webp`).extract({ left, top, width, height }).removeAlpha().raw().toBuffer({ resolveWithObject: true }), out = Buffer.alloc(width * height * 4)
+  await Promise.all(Object.entries({ candi: [440, 606, 720, 190, -1, [44, 104, 58]], festival: [296, 612, 1008, 172, 1, [178, 194, 104]], 'nasional-malam': [250, 616, 1100, 182, 1, [40, 184, 104]] }).map(async ([id, [left, top, w, h, sign, tint]]) => {
+    const width = w * M, height = h * M
+    const { data } = await sharp(`${OUT}/stadiums/${id}.webp`).extract({ left: left * M, top: top * M, width, height }).removeAlpha().raw().toBuffer({ resolveWithObject: true }), out = Buffer.alloc(width * height * 4)
     for (let y = 0; y < height; y++) {
       const lum = (x) => { const i = (y * width + x) * 3; return data[i] * 0.3 + data[i + 1] * 0.6 + data[i + 2] * 0.1 }, row = Array.from({ length: width }, (_, x) => lum(x)).sort((a, b) => a - b), base = row[Math.floor(width * (sign < 0 ? 0.72 : id === 'festival' ? 0.1 : 0.3))]
       for (let x = 0; x < width; x++) {
-        const i = (y * width + x) * 3, o = (y * width + x) * 4, dx = (x + left - 800) / 158, dy = (y + top - 692) / 38, soil = data[i] > data[i + 1] * 0.98 || dx * dx + dy * dy < 1
+        const i = (y * width + x) * 3, o = (y * width + x) * 4, dx = (x / M + left - 800) / 158, dy = (y / M + top - 692) / 38, soil = data[i] > data[i + 1] * 0.98 || dx * dx + dy * dy < 1
         const a = soil ? 0 : Math.max(0, Math.min(1, ((lum(x) - base) * sign - (id === 'festival' ? 19 : 7)) / 12)); out.set([...tint, Math.round(a * 235)], o)
       }
     }
-    await sharp(out, { raw: { width, height, channels: 4 } }).resize(900, 360, { fit: 'fill' }).blur(0.6).webp({ quality: 88 }).toFile(`${OUT}/stadiums/rumput-${id}.webp`)
+    await sharp(out, { raw: { width, height, channels: 4 } }).resize(1500, 600, { fit: 'fill' }).blur(0.6).webp({ quality: 88 }).toFile(`${OUT}/stadiums/rumput-${id}.webp`)
   }))
-  await sharp('art-source/10.webp').webp({ quality: 82 }).toFile(`${OUT}/stadiums/ruang-latihan.webp`)
   // Gambar kecil untuk pemilih stadion.
   await mkdir(`${OUT}/thumbs`, { recursive: true })
-  await Promise.all(Object.values(STADIUMS).map((n) => sharp(`${OUT}/stadiums/${n}.webp`).extract({ left: 170, top: 20, width: 1260, height: 630 }).resize(320).webp({ quality: 80 }).toFile(`${OUT}/thumbs/${n}.webp`)))
+  await Promise.all(Object.values(STADIUMS).map((n) => sharp(`${OUT}/stadiums/${n}.webp`).extract({ left: 170 * M, top: 20 * M, width: 1260 * M, height: 630 * M }).resize(520).webp({ quality: 80 }).toFile(`${OUT}/thumbs/${n}.webp`)))
 }
 
 async function panels() {
@@ -176,7 +182,7 @@ const COACHES = { lari: [52, 318, 164, 358], pukul: [264, 330, 166, 346], beban:
 /** Ambang gelap garis tepi per tokoh; kaus putih pelatih lari berbatas garis yang lebih tipis. */
 const EDGE = { lari: 100 }
 async function coaches() {
-  const img = await loadSheet(`${OUT}/stadiums/ruang-latihan.webp`)
+  const img = await loadSheet('art-source/10.webp')
   await Promise.all(Object.entries(COACHES).map(async ([name, [x0, y0, w, h]]) => {
     const px = (x, y) => ((y + y0) * img.w + x + x0) * 4, bg = new Uint8Array(w * h), st = []
     const push = (x, y) => { if (x < 0 || y < 0 || x >= w || y >= h || bg[y * w + x]) return; const i = px(x, y), [r, g, b] = [img.data[i], img.data[i + 1], img.data[i + 2]]; if (Math.max(r, g, b) < (EDGE[name] ?? 62)) return; bg[y * w + x] = 1; st.push(x, y) }

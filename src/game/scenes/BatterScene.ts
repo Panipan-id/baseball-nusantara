@@ -7,7 +7,7 @@ import { url } from '../assets'
 import { INK, ball, clamp01, disc, ease, path, type Ctx, type P } from '../art/draw'
 import { FX, drawAura, drawImpact, drawShatter, drawTrail } from '../art/fx'
 import { drawMini } from '../art/mini'
-import { seatCrowd, themeOf } from '../art/stadium'
+import { ART, seatCrowd, themeOf } from '../art/stadium'
 import { SWING_MS, drawBatter, drawPitcher, mitt, type Look } from '../art/rig'
 import { avatarLook, looksFor } from '../looks'
 import { img } from '../assets'
@@ -42,7 +42,7 @@ export class BatterScene extends Phaser.Scene {
     }
     this.current = key
     this.far?.destroy(); this.near?.destroy()
-    const src = this.textures.get(key).getSourceImage() as HTMLImageElement, k = 1280 / src.width, top = 720 - src.height * k, cut = Math.round(src.height * SPLIT), side = Math.round(180 / k)
+    const src = this.textures.get(key).getSourceImage() as HTMLImageElement, k = 1280 / src.width, m = src.width / ART.w, top = 720 - src.height * k, cut = Math.round(src.height * SPLIT), side = Math.round(180 / k)
     // Dipisah menjadi lapisan jauh dan dekat. Tepinya dicerminkan untuk layar yang lebih lebar dari 16:9.
     const layer = (name: string, y: number, h: number, depth: number): Phaser.GameObjects.Image => {
       const id = `${key}:${name}`
@@ -50,13 +50,13 @@ export class BatterScene extends Phaser.Scene {
         const c = this.textures.createCanvas(id, src.width + side * 2, h)!, x = c.context
         if (name === 'jauh') {
           // Penonton duduk di bangku ilustrasi. Tepi diulang, bukan dicerminkan, supaya tulisan spanduk tetap terbaca.
-          const seats = document.createElement('canvas'); seats.width = src.width; seats.height = h; const q = seats.getContext('2d')!; q.drawImage(src, 0, 0); seatCrowd(q, key)
+          const seats = document.createElement('canvas'); seats.width = src.width; seats.height = h; const q = seats.getContext('2d')!; q.drawImage(src, 0, 0); q.scale(m, m); seatCrowd(q, key)
           for (const at of [side - src.width, side + src.width, side]) x.drawImage(seats, at, 0)
           c.refresh(); return this.add.image(-side * k, top + y * k, id).setOrigin(0, 0).setScale(k).setDepth(depth)
         }
         x.drawImage(src, 0, y, src.width, h, side, 0, src.width, h)
         // Tanah diteruskan ke samping mengikuti arah garis foul: [baris sumber, geser per piksel].
-        const rows = [[0, 0], [620 - y, 0], [752 - y, -0.22], [806 - y, -0.24], [868 - y, 0.17], [h, 0.17]] as const
+        const rows = [[0, 0], [620 * m - y, 0], [752 * m - y, -0.22], [806 * m - y, -0.24], [868 * m - y, 0.17], [h, 0.17]] as const
         for (let d = 0; d < side; d += 2) for (let i = 1; i < rows.length; i++) {
           const [v0, m0] = rows[i - 1]!, [v1, m1] = rows[i]!, y0 = v0 + m0 * d, y1 = v1 + m1 * d
           for (const [sx, X] of [[1, side - d - 2], [src.width - 3, side + src.width + d]] as const) x.drawImage(src, sx, y + v0, 2, v1 - v0, X, y0, 2.4, y1 - y0 + 0.8)
