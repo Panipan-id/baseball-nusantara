@@ -3,7 +3,7 @@ import { INK, clamp01, disc, ease, ik, lerp, limb, lp, path, shadow, shape, tone
 import { headBack } from './heads'
 import { kitOf } from './kits'
 
-export interface Look { primary: string; secondary: string; skin: string; hero: HeroId | null; head: CanvasImageSource | null; /** Kepala tampak belakang dengan ukuran yang sama. */ back?: CanvasImageSource | null; headW: number; headH: number; headCx: number; number: string }
+export interface Look { primary: string; secondary: string; skin: string; hero: HeroId | null; helm?: HeroId; gloves?: HeroId; shoes?: HeroId; head: CanvasImageSource | null; /** Kepala tampak belakang dengan ukuran yang sama. */ back?: CanvasImageSource | null; headW: number; headH: number; headCx: number; number: string }
 
 export interface BatterPose {
   /** Waktu ms sejak ayunan ditekan; null bila belum mengayun. */
@@ -124,7 +124,7 @@ export function drawBatter(ctx: Ctx, look: Look, pose: BatterPose, bat: CanvasIm
 
   // Kepala tetap ke arah bola: menunduk saat kontak, baru terangkat setelah ayunan lewat.
   const watch = act * (1 - f), low = watch * clamp01((pose.target[1] + 230) / 150)
-  ctx.save(); ctx.translate(chest[0] + 9 - 5 * act + 5 * watch, chest[1] - 74 + 5 * low + (pose.miss ? 5 * f : 0)); ctx.rotate(-0.04 + 0.1 * low + 0.04 * watch - (pose.miss ? -0.12 : 0.07) * f); ctx.scale(1.12, 1.12); headBack(ctx, look.hero, look.primary, look.skin); ctx.restore()
+  ctx.save(); ctx.translate(chest[0] + 9 - 5 * act + 5 * watch, chest[1] - 74 + 5 * low + (pose.miss ? 5 * f : 0)); ctx.rotate(-0.04 + 0.1 * low + 0.04 * watch - (pose.miss ? -0.12 : 0.07) * f); ctx.scale(1.12, 1.12); headBack(ctx, look.helm ?? look.hero, look.primary, look.skin); ctx.restore()
   if (s != null && wrap) smear(ctx, pose, s)
   if (!far) { sleeve(wrap ? shL : shR, wrap ? 1 : front3 ? 1 : -1); grip() }
 }

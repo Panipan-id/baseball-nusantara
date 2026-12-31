@@ -13,8 +13,8 @@ test('toko: beli bungkus, kartu tersimpan, bisa masuk lineup dan dilepas', async
 })
 test('gear: beli, pakai, lepas lewat inventori, poin latihan bisa direset', async ({ page }) => {
   await boot(page, 500); await page.evaluate(() => { const a = window.__liga; a.persist({ career: { ...a.save.career, points: 2 } }); a.show('shop') })
-  await page.getByRole('button', { name: 'Helm', exact: true }).click(); await page.getByRole('button', { name: /Beli Helm Nusantara/ }).click(); let c = (await saved(page)).career; expect(c.coins).toBe(330); expect(c.owned).toContain('helmet-1')
-  const on = c.equipped.helmet === 'helmet-1'; await page.getByRole('tab', { name: 'Inventori' }).click(); await expect(page.locator('.goods li')).toHaveCount(1); await page.locator('.goods .btn').click(); expect((await saved(page)).career.equipped.helmet === 'helmet-1').toBe(!on)
+  await page.getByRole('button', { name: 'Helm', exact: true }).click(); await page.getByRole('button', { name: /Beli Helm Nusantara/ }).click(); let c = (await saved(page)).career; expect(c.coins).toBe(330); expect(c.owned).toContain('helm-timnas')
+  const on = c.equipped.helmet === 'helm-timnas'; await page.getByRole('tab', { name: 'Inventori' }).click(); await expect(page.locator('.goods li')).toHaveCount(1); await page.locator('.goods .btn').click(); expect((await saved(page)).career.equipped.helmet === 'helm-timnas').toBe(!on)
   await page.getByRole('button', { name: /Naikkan Power/ }).click(); c = (await saved(page)).career; expect([c.points, c.attrs.power]).toEqual([1, 52])
   await page.getByRole('button', { name: 'Reset' }).click(); c = (await saved(page)).career; expect([c.points, c.attrs.power]).toEqual([2, 50])
 })

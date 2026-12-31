@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test'
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const TABS = ['gear', 'deck', 'pilihan', 'kostum', 'energi'] as const
-const boot = async (page: Page, coins: number): Promise<void> => { await page.goto('/'); await page.waitForFunction(() => !!(window as any).__liga); await page.evaluate((n) => { const a = (window as any).__liga, c = a.save.career; a.persist({ tutorialDone: true, started: true, active: null, energy: { v: 7, at: Date.now() }, career: { ...c, coins: n, owned: ['helmet-1', 'shoes-2'], equipped: { ...c.equipped, helmet: 'helmet-1', shoes: 'shoes-2' } } }); a.show('shop') }, coins) }
+const boot = async (page: Page, coins: number): Promise<void> => { await page.goto('/'); await page.waitForFunction(() => !!(window as any).__liga); await page.evaluate((n) => { const a = (window as any).__liga, c = a.save.career; a.persist({ tutorialDone: true, started: true, active: null, energy: { v: 7, at: Date.now() }, career: { ...c, coins: n, owned: ['helm-timnas', 'sepatu-silat'], equipped: { ...c.equipped, helmet: 'helm-timnas', shoes: 'sepatu-silat' } } }); a.show('shop') }, coins) }
 const buka = (page: Page, tab: string, bag = false): Promise<void> => page.evaluate(([t, b]) => { const a = (window as any).__liga; a.shopView = { bag: b, tab: t, slot: 'semua', n: 5 }; a.show('shop') }, [tab, bag] as const)
 /** Isi yang keluar dari kartunya, teks terpotong, kartu bertumpuk, atau halaman melebar ke samping. */
 const rusak = (page: Page): Promise<string[]> => page.evaluate(() => {
@@ -28,8 +28,12 @@ test('harga yang belum terjangkau menyebut kekurangan koin', async ({ page }) =>
   await boot(page, 700); const b = page.getByRole('button', { name: 'Beli Bat Bromo, 720 koin, kurang 20' }); await expect(b).toBeDisabled(); await expect(b).toContainText('kurang 20'); await expect(page.getByRole('button', { name: 'Beli Bat Megamendung, 620 koin', exact: true })).toBeEnabled()
 })
 test('ganti kostum langsung terlihat pada avatar, gear terpasang menampilkan bonusnya', async ({ page }) => {
-  await boot(page, 700); await expect(page.getByRole('button', { name: 'Sepatu: Sepatu Angin Timur, Speed +7' })).toContainText('+7')
-  await page.getByRole('tab', { name: 'Kostum' }).click(); await page.getByRole('button', { name: 'Pakai kostum Garuda' }).click(); await expect(page.locator('.stand img')).toHaveAttribute('src', /heroes\/garuda/); expect(await page.evaluate(() => (window as any).__liga.save.career.profile.hero)).toBe('garuda')
+  await boot(page, 700); await expect(page.getByRole('button', { name: 'Sepatu: Sepatu Pendekar, Speed +7, Start lari +0,06 dtk' })).toContainText('+7')
+  const src = (): Promise<string> => page.locator('.stand img').evaluate((e) => (e as HTMLImageElement).src)
+  // Gear campuran disusun menjadi satu gambar; tanpa gear memakai berkas kostum utuh.
+  await expect.poll(src).toMatch(/^blob:/); const old = await src()
+  await page.getByRole('tab', { name: 'Kostum' }).click(); await page.getByRole('button', { name: 'Pakai kostum Garuda' }).click(); await expect.poll(async () => { const u = await src(); return u.startsWith('blob:') && u !== old }).toBe(true)
+  await page.evaluate(() => { const a = (window as any).__liga; a.persist({ career: { ...a.save.career, equipped: {} } }); a.refresh('shop') }); await expect.poll(src).toMatch(/heroes\/garuda\.webp$/); expect(await page.evaluate(() => (window as any).__liga.save.career.profile.hero)).toBe('garuda')
 })
 test('rak energi memakai angka yang sama dengan simpanan', async ({ page }) => {
   await boot(page, 700); await page.getByRole('tab', { name: 'Energi' }).click(); await expect(page.locator('.tank .full')).toHaveCount(7); await page.getByRole('button', { name: /Beli energi penuh/ }).click(); await expect(page.locator('.tank .full')).toHaveCount(20); expect(await page.evaluate(() => (window as any).__liga.save.career.coins)).toBe(600)

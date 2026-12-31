@@ -10,14 +10,20 @@
     "test:e2e": "playwright test",
     "typecheck": "tsc --noEmit",
     "build": "tsc --noEmit && vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "online": "node scripts/online.mjs",
+    "test:online": "node scripts/online.mjs \"npm run test:rules && npm run test:e2e:online\"",
+    "test:rules": "vitest run --config vitest.rules.config.ts",
+    "test:e2e:online": "playwright test --config playwright.online.config.ts"
   },
   "dependencies": {
     "@fontsource/barlow-condensed": "^6.0.0",
     "@fontsource/lilita-one": "^6.0.0",
+    "firebase": "^12.19.0",
     "phaser": "^3.90.0"
   },
   "devDependencies": {
+    "@firebase/rules-unit-testing": "^5.0.2",
     "@playwright/test": "^1.66.1",
     "@types/node": "^20.19.43",
     "sharp": "^0.35.6",

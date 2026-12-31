@@ -8,6 +8,7 @@ import { clubById } from '../data/clubs'
 import { BOOSTS, PITCH_JURUS, ULTIMATES, ULT_TEXT } from '../data/ultimates'
 import { FX, type Fx } from '../game/art/fx'
 import { $, asset } from './dom'
+import { figure } from './figure'
 
 /** Motif latar pembuka jurus, satu untuk tiap keluarga efek. */
 const MOTIF: Record<Fx, string> = {
@@ -55,5 +56,5 @@ export function renderThreat(s: MatchState, show: boolean): void {
 export function showUltimate(hero: string): void {
   const u = ULTIMATES[hero as HeroId]
   $('#art').className = 'ulti'
-  $('#art').innerHTML = `<div class="ulti-band" style="--k:${u.color};${motif(FX[ultId(hero)])}"><img src="${asset(`heroes/${hero}`)}" alt=""><p><b>${u.name}</b><span>${ULT_TEXT[u.kind]}</span></p></div>`
+  $('#art').innerHTML = `<div class="ulti-band" style="--k:${u.color};${motif(FX[ultId(hero)])}"><img src="${figure(hero)}" alt=""><p><b>${u.name}</b><span>${ULT_TEXT[u.kind]}</span></p></div>`
 }

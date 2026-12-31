@@ -2,11 +2,12 @@ import { DERBY, FIELD } from '../data/balance'
 import { derbyStars, homeRuns, type DerbyMark } from '../core/derby'
 import type { SaveData } from '../storage/save'
 import { $, asset, close, esc } from './dom'
+import { figure } from './figure'
 import { confetti } from './hud'
 import { starRow } from './modes'
 
-const ball = (cls: string): string => `<svg class="ball-ico ${cls}" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M7.500 4.500q4 7.500 0 15M16.500 4.500q-4 7.500 0 15"/></svg>`
-const row = (marks: DerbyMark[]): string => Array.from({ length: DERBY.pitches }, (_, i) => ball(`${marks[i] ?? ''} ${i === marks.length ? 'now' : ''}`)).join('')
+export const ball = (cls: string): string => `<svg class="ball-ico ${cls}" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M7.500 4.500q4 7.500 0 15M16.500 4.500q-4 7.500 0 15"/></svg>`
+export const row = (marks: DerbyMark[]): string => Array.from({ length: DERBY.pitches }, (_, i) => ball(`${marks[i] ?? ''} ${i === marks.length ? 'now' : ''}`)).join('')
 const hero = (s: SaveData): string => s.career?.profile.hero ?? s.profile.hero
 
 /** Penggaris jarak: pagar tengah dan pukulan terjauh pada skala meter yang sama. */
@@ -22,7 +23,7 @@ export function derbyIntro(s: SaveData): string {
   <ol class="goals3">${DERBY.stars.map((n, i) => `<li class="${got > i ? 'got' : ''}">${starRow(i + 1)}<b>${n}</b><small>home run</small><span class="sr">${got > i ? 'sudah diraih' : 'belum diraih'}</span></li>`).join('')}</ol>
   ${ruler(d.far, 'Terjauh')}
   <div class="ballrack"><div class="derby-row" aria-hidden="true">${row([])}</div><ul><li><b>${DERBY.pitches} bola</b>Yang dibiarkan tetap dihitung</li><li><b>Pasti di zona</b>Tidak ada bola luar</li><li><b>Power ${DERBY.power}+</b>Berlaku untuk semua pemukul</li></ul></div></div></div>
-  <aside class="fitting"><div class="slugger"><div class="cage" style="--bg:url(${asset('stadiums/gelora')})" aria-hidden="true"><div class="boom"></div><img src="${asset(`heroes/${hero(s)}`)}" alt=""></div>
+  <aside class="fitting"><div class="slugger"><div class="cage" style="--bg:url(${asset('stadiums/gelora')})" aria-hidden="true"><div class="boom"></div><img src="${figure(hero(s))}" alt=""></div>
   <dl><div><dt>Rekor</dt><dd>${d.plays ? `${d.best} HR` : '–'}</dd></div><div><dt>Terjauh</dt><dd>${d.far ? `${Math.round(d.far)} m` : '–'}</dd></div><div><dt>Dimainkan</dt><dd>${d.plays}×</dd></div></dl>
   <button class="btn gold big" data-act="derby-start">Mulai derbi</button><small>Tanpa energi, boleh diulang</small></div></aside></section>`
 }
@@ -37,7 +38,7 @@ export function showSpark(): void { $('#art').className = 'spark'; $('#art').inn
 export function derbyResult(s: SaveData, marks: DerbyMark[], far: number, record: boolean): string {
   const n = homeRuns(marks), k = derbyStars(n)
   const count = (m: DerbyMark): number => marks.filter((x) => x === m).length
-  return `<div class="derby-end ${k ? 'won' : ''}"><div class="stage-art" style="--bg:url(${asset('stadiums/gelora')})">${k ? '<div class="rays"></div>' : ''}<div class="boom"></div><img src="${asset(`heroes/${hero(s)}`)}" alt="Avatar ${esc(s.career?.profile.name ?? s.profile.name)}">${record ? '<em>Rekor baru!</em>' : ''}</div>
+  return `<div class="derby-end ${k ? 'won' : ''}"><div class="stage-art" style="--bg:url(${asset('stadiums/gelora')})">${k ? '<div class="rays"></div>' : ''}<div class="boom"></div><img src="${figure(hero(s))}" alt="Avatar ${esc(s.career?.profile.name ?? s.profile.name)}">${record ? '<em>Rekor baru!</em>' : ''}</div>
   <div class="tally-side"><img class="photo-strip" src="${asset(k ? 'panels/angkat' : 'panels/suporter')}" alt=""><h2>${n} home run</h2>${starRow(k)}<div class="ballrack"><div class="derby-row" role="img" aria-label="${n} home run dari ${marks.length} bola">${row(marks)}</div><ul class="legend"><li>${ball('hr')}${n} home run</li><li>${ball('hit')}${count('hit')} di lapangan</li><li>${ball('miss')}${count('miss')} gagal</li></ul></div>${ruler(far, 'Terjauh')}<p>${k < 3 ? `${DERBY.stars[k]! - n} home run lagi untuk ${k + 1} bintang.` : 'Semua bintang didapat!'}</p>
   <div class="row"><button class="btn ghost" data-act="title">Beranda</button><button class="btn gold" data-act="derby-start">Coba lagi</button></div></div></div>`
 }

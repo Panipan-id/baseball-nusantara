@@ -5,12 +5,13 @@ import { mix, pick, stream } from './core/rng'
 import { inZone, planPitch, PITCH_NAME } from './core/pitch'
 import { openingScene } from './core/fixture'
 import { batterNow, boostNow, batter, commitOutcome, createMatch, currentPlan, findPlayer, isAvatarUp, resolvePitch, score, simPlateAppearance, type MatchState, type Outcome, type PaSummary } from './core/match'
+import { wearing } from './ui/figure'
 import type { Hand, PitchPlan, PitchType, Player } from './core/types'
 import { windowsFor } from './core/timing'
 import { carry, derbyPlan, homeRuns, type DerbyMark } from './core/derby'
 import * as K from './career/career'
 import { allStarMatch, completeCup, cupMatch, newCup, nextTie, regionOf, withAvatar, type Region } from './career/cup'
-import { AVATAR_ID, avatarPlayer, startAttrs, type Attr, type Profile } from './career/roster'
+import { AVATAR_ID, artOf, avatarPlayer, startAttrs, type Attr, type Profile } from './career/roster'
 import { loadSave, writeSave, type ActiveMatch, type SaveData, type Settings, type TurnRecord } from './storage/save'
 import { Director, type Phase } from './game/director'
 import { Arena } from './game/arena'
@@ -49,6 +50,14 @@ import { runDrillArt } from './ui/drillArt'
 import { avatarLook } from './game/looks'
 import { dayKey, energyNow, levelOf, spendEnergy } from './career/account'
 import { runPreview } from './ui/preview'
+import { ONLINE, RANK } from './data/online'
+import { cleanCode, duelSeed, duelState, swingsOf, tally, type DuelPlayer, type DuelResult } from './core/duel'
+import { DuelSession } from './online/session'
+import { CloudSync } from './online/sync'
+import type { Account, Online } from './online/firebase'
+import * as A from './ui/account'
+import * as D from './ui/duel'
+import { freshSave } from './storage/save'
 
 type Mode = 'menu' | 'latihan' | 'tutorial' | 'adegan' | 'baca' | 'laga' | 'derbi'
 const LOCS: Record<string, [number, number]> = { '0': [-0.7, -0.65], '1': [0, -0.65], '2': [0.7, -0.65], '3': [-0.7, 0], '4': [0, 0], '5': [0.7, 0], '6': [-0.7, 0.65], '7': [0, 0.65], '8': [0.7, 0.65], kiri: [-1.4, 0], kanan: [1.4, 0], atas: [0, -1.35], bawah: [0, 1.35] }
@@ -95,10 +104,23 @@ export class App {
   private gymOpen: { id: ProgramId; pick: string } | null = null
   private gymReady = ''
   private pendingStart: (() => void) | null = null
+  // Akun dan duel. Semuanya kosong bila fitur online belum disiapkan.
+  private net: Online | null = null
+  private authMessage: (e: unknown) => string | null = () => null
+  private cloud: CloudSync | null = null
+  private duel: DuelSession | null = null
+  private user: Account | null = null
+  private authReady = false
+  private authBusy = false
+  private dueling = false
+  private duelCode = ''
+  private duelTab: D.DuelTab = 'duel'
+  private ranks: D.RankView & { at: number } = { step: 'muat', rows: [], mine: null, at: 0 }
+  private question: { cloud: SaveData | null; at: number } | null = null
 
   constructor() {
     const l = loadSave(this.storage())
-    this.save = l.data
+    this.save = l.data; wearing(l.data.career?.equipped)
     // Beranda selalu punya skuad. Klub masih bisa diganti sampai musim pertama dimulai.
     if (!this.save.career) this.save.career = K.newCareer(this.save.profile, this.newSeed())
     this.draft = { ...l.data.profile }
@@ -120,18 +142,20 @@ export class App {
     this.show('title')
     // Logo dan gambar kecil stadion dimuat di latar agar pemilih lawan tidak sempat kosong.
     window.setTimeout(() => { for (const c of CITIES) void load(`logos/${c.logo}`); for (const n of Object.keys(STADIUM_NAME)) void load(`thumbs/${n}`) }, 400)
+    if (ONLINE) void this.connect()
     if (l.recovered) this.toast('Simpanan rusak, memakai salinan valid terakhir')
   }
 
   // ---------- Utilitas ----------
   private storage(): Storage { try { return window.localStorage } catch { return { getItem: () => null, setItem: () => { throw new Error('diblokir') } } as unknown as Storage } }
   private reduced(): boolean { return this.save.settings.reduceMotion || matchMedia('(prefers-reduced-motion: reduce)').matches }
-  private avatar(): View['avatar'] { const p = this.save.career && (this.active?.kind === 'karier' || this.mode === 'menu') ? this.save.career.profile : this.save.profile; return { hero: p.hero, color: p.color, bat: (this.save.career?.equipped.bat ?? 'bat-nusantara') } }
+  private avatar(): View['avatar'] { const p = this.save.career && (this.active?.kind === 'karier' || this.mode === 'menu') ? this.save.career.profile : this.save.profile; const a = artOf(this.save.career?.equipped, p.hero); return { hero: p.hero, color: p.color, helm: a.helm, gloves: a.gloves, shoes: a.shoes, bat: `bat-${a.bat}` } }
   private persist(patch: Partial<SaveData>): void {
-    this.save = { ...this.save, ...patch }
+    this.save = { ...this.save, ...patch }; wearing(this.save.career?.equipped)
     const ok = writeSave(this.storage(), this.save)
     if (!ok && this.storageOk) this.toast('Penyimpanan browser tidak tersedia, progres hanya bertahan selama tab ini terbuka')
     this.storageOk = ok
+    this.cloud?.touch()
   }
   private setCareer(c: K.Career): void { this.persist({ career: c }); this.view.avatar = this.avatar() }
   private toast(t: string): void { const e = $('#toast'); e.textContent = t; e.className = 'show'; window.clearTimeout(Number(e.dataset.t)); e.dataset.t = String(window.setTimeout(() => { e.className = '' }, 2200)) }
@@ -148,25 +172,29 @@ export class App {
 
   // ---------- Layar ----------
   show(name: string): void {
+    if (name !== 'duel') this.quitDuel()
     this.leaveGame()
     const el = $('#screen'), s = this.save
     if (name === 'gym') this.gymReady = readyPrograms(s.career!, Date.now()).join()
     if (name === 'hub') name = 'title'
     // Beranda memakai ilustrasi depan avatar, jadi pemukul di arena disembunyikan.
-    this.view.attract = !['title', 'play', 'quick', 'shop', 'gym', 'result', 'derby', 'squad', 'season', 'shelf', 'cup', 'allstar', 'settings', 'profile', 'career-new'].includes(name)
+    this.view.attract = !['title', 'play', 'quick', 'shop', 'gym', 'result', 'derby', 'duel', 'squad', 'season', 'shelf', 'cup', 'allstar', 'settings', 'profile', 'career-new'].includes(name)
     this.view.avatar = this.avatar()
     if (name === 'cup' && !s.cup) name = 'title'
     // Latar mengikuti layar: pratinjau stadion pilihan, arena final piala, atau lapangan senja.
-    this.view.stadium = name === 'quick' ? this.quickStadium() : name === 'cup' || name === 'allstar' ? 'nasional-malam' : name === 'derby' ? 'gelora' : name === 'result' ? s.recap!.state.stadium : name === 'profile' || name === 'career-new' ? clubById(this.draft.clubId).stadium : ['title', 'play', 'shop', 'gym', 'season', 'settings'].includes(name) ? clubById(s.career!.profile.clubId).stadium : 'festival'
+    this.view.stadium = name === 'quick' ? this.quickStadium() : name === 'cup' || name === 'allstar' ? 'nasional-malam' : name === 'derby' || name === 'duel' ? 'gelora' : name === 'result' ? s.recap!.state.stadium : name === 'profile' || name === 'career-new' ? clubById(this.draft.clubId).stadium : ['title', 'play', 'shop', 'gym', 'season', 'settings'].includes(name) ? clubById(s.career!.profile.clubId).stadium : 'festival'
     const locked = s.active?.kind === 'karier'
-    el.innerHTML = name === 'title' ? U.home(s, this.statTab, this.strip) : name === 'gym' ? gym(s, this.gymLast) : name === 'play' ? play(s) : name === 'shop' ? shop(s, this.shopView) : name === 'quick' ? quick(s, this.quickCfg, this.quickTab, this.quickStadium()) : name === 'cup' ? cup(s, this.cupPreview()) : name === 'allstar' ? allstar(s, this.starMatch(), this.starTab) : name === 'derby' ? B.derbyIntro(s) : name === 'shelf' ? shelf(s) : name === 'profile' ? S.profile(this.draft, false, s.started) : name === 'career-new' ? S.profile(this.draft, true)
-      : name === 'settings' ? S.settings(s) : name === 'squad' ? squad(s, this.sel, locked) : name === 'season' ? season(s, this.seasonTab, this.seasonRound) : name === 'result' ? result(s.recap!, s) : ''
+    el.innerHTML = name === 'title' ? U.home(s, this.statTab, this.strip, !!this.user) : name === 'gym' ? gym(s, this.gymLast) : name === 'play' ? play(s) : name === 'shop' ? shop(s, this.shopView) : name === 'quick' ? quick(s, this.quickCfg, this.quickTab, this.quickStadium()) : name === 'cup' ? cup(s, this.cupPreview()) : name === 'allstar' ? allstar(s, this.starMatch(), this.starTab) : name === 'derby' ? B.derbyIntro(s) : name === 'duel' ? D.duelLobby(s, this.duel!, this.accountView(), this.duelist(), this.duelCode, this.duelTab, this.ranks) : name === 'shelf' ? shelf(s) : name === 'profile' ? S.profile(this.draft, false, s.started) : name === 'career-new' ? S.profile(this.draft, true)
+      : name === 'settings' ? S.settings(s, ONLINE ? this.accountView() : null) : name === 'squad' ? squad(s, this.sel, locked) : name === 'season' ? season(s, this.seasonTab, this.seasonRound) : name === 'result' ? result(s.recap!, s) : ''
     el.dataset.name = name; el.scrollTop = 0
+    // Simpanan akun yang datang di tengah laga dipasang setelah kembali ke menu.
+    if (this.cloud?.waiting) this.cloud.check()
+    if (this.question && name !== 'duel') this.askSave()
     // Lagu penutup laga diputar sekali, lalu musik menu menyusul.
     const end = name === 'result' ? this.sting : null; this.sting = null
     if (end) sound(end)
     this.soundscape(end ? 2.6 : 0)
-    if (name === 'profile' || name === 'career-new') runPreview($('#pv'), () => ({ look: { hero: this.draft.hero, color: this.draft.color, bat: 'bat-nusantara' }, hand: this.draft.hand }), () => this.reduced())
+    if (name === 'profile' || name === 'career-new') runPreview($('#pv'), () => ({ look: { ...this.avatar(), ...artOf(this.save.career?.equipped, this.draft.hero), hero: this.draft.hero, color: this.draft.color, bat: `bat-${artOf(this.save.career?.equipped, this.draft.hero).bat}` }, hand: this.draft.hand }), () => this.reduced())
   }
   /** Hitung mundur energi hanya memperbarui teksnya. */
   private tickEnergy(): void {
@@ -202,7 +230,7 @@ export class App {
   }
   private leaveGame(): void {
     suspendAudio(false)
-    this.mode = 'menu'; this.simulating = false; this.timers = []; this.state = null; this.active = null; this.reread = null
+    this.dueling = false; this.mode = 'menu'; this.simulating = false; this.timers = []; this.state = null; this.active = null; this.reread = null
     this.director.stop(); this.closeModal(); if (this.director.clock.paused) this.director.clock.resume()
     renderPower(null, ''); delete $('#power').dataset.charge
     $('#hud').hidden = true; $('#sim').hidden = true; $('#swing').hidden = true; $('#vs').innerHTML = ''; $('#app').dataset.mode = 'menu'
@@ -222,7 +250,8 @@ export class App {
 
   private hud(): void { 
     const s = this.state!
-    if (this.mode === 'derbi') B.renderDerbyBoard(this.derby.marks, this.save.derby.best)
+    if (this.dueling) this.duelBoard()
+    else if (this.mode === 'derbi') B.renderDerbyBoard(this.derby.marks, this.save.derby.best)
     else if (this.mode === 'latihan') T.renderDrillBoard(s.balls, s.strikes, this.drill)
     else if (this.mode === 'tutorial') T.renderTutorBoard(s.balls, s.strikes, this.tutor.step, this.tutor.marks, 5)
     else H.renderHud(s)
@@ -254,7 +283,7 @@ export class App {
     if (plan) s.script = { [s.pitchNo]: plan }
     H.showResult(null); H.clearCutIn(); H.showWord(null); H.showTimeline(null)
     this.hud()
-    H.renderBar(s, this.view.avatar.hero, this.mode === 'laga', { derbi: 'Home Run Derbi', tutorial: 'Tutorial', adegan: 'Adegan 3–4', baca: 'Baca Ulang' }[this.mode as string])
+    H.renderBar(s, this.view.avatar.hero, this.mode === 'laga', { derbi: this.dueling ? 'Duel Pukulan' : 'Home Run Derbi', tutorial: 'Tutorial', adegan: 'Adegan 3–4', baca: 'Baca Ulang' }[this.mode as string])
     // Jurus pitcher diumumkan sekali, dengan waktu siap yang lebih panjang.
     const key = `${s.id}:${s.pitchNo}`, warn = p.jurus && this.warned !== key
     if (p.jurus && warn) { this.warned = key; first = true; showFoeJurus(p.jurus, this.mode === 'latihan' ? null : s.teams[s.side === 0 ? 1 : 0].clubId); sound(`lawan-${p.jurus}`); this.after(POWER.cutInMs, () => { if ($('#art').classList.contains('lawan')) H.clearCutIn() }) }
@@ -281,13 +310,14 @@ export class App {
   private timeline(o: Outcome): void {
     if (this.mode === 'laga' || this.mode === 'derbi') return
     const old = this.reread ? this.reread.rec.decisions[this.reread.ix - (this.mode === 'baca' ? 1 : 0)] : undefined
-    H.showTimeline(o, this.director.turn!.batter.contact, old?.swing == null ? null : old.swing - old.ideal)
+    H.showTimeline(o, this.director.turn!.batter.contact, old?.swing == null ? null : old.swing - old.ideal, this.director.turn!.batter.perk)
   }
   private onCommit(o: Outcome, r: PitchRunner): void {
     const s = this.state!
     H.clearCutIn()
     if (this.mode === 'derbi') {
       const g = this.derby, hr = o.play?.kind === 'HOME_RUN'
+      if (this.dueling) this.duel!.ball(g.marks.length, r.swingRel)
       g.marks.push(hr ? 'hr' : o.play ? 'hit' : 'miss'); if (hr) g.far = Math.max(g.far, carry(o.play!))
       s.pitchNo++; s.line[1] = [homeRuns(g.marks)]; this.hud(); return
     }
@@ -327,7 +357,7 @@ export class App {
     if (o.kind === 'PLAY') this.timeline(o)
     const s = this.state!
     if (this.mode === 'latihan') return this.practiceAfter(o)
-    if (this.mode === 'derbi') { this.after(DERBY.nextMs, () => (this.derby.marks.length < DERBY.pitches ? this.derbyPitch() : this.derbyEnd())); return }
+    if (this.mode === 'derbi') { this.after(DERBY.nextMs, () => (this.derby.marks.length < DERBY.pitches ? this.derbyPitch() : this.dueling ? this.duelEnd() : this.derbyEnd())); return }
     if (this.mode === 'tutorial') return this.tutorAfter(o)
     const ended = o.kind === 'PLAY' || o.kind === 'WALK' || o.kind === 'STRIKEOUT'
     if (this.mode === 'adegan' || this.mode === 'baca') { if (ended || s.over) this.after(350, () => this.sceneEnd(o)); else this.pitch(false); return }
@@ -459,6 +489,121 @@ export class App {
     this.director.stop('FINAL'); this.modal(B.derbyResult(this.save, g.marks, g.far, record))
   }
 
+  // ---------- Akun ----------
+  private accountView(): A.AccountView { return { user: this.user, ready: this.authReady, busy: this.authBusy, status: this.cloud?.status ?? 'mati', savedAt: this.cloud?.savedAt ?? 0 } }
+  /** SDK dimuat di latar; permainan luring tidak menunggunya. */
+  private async connect(): Promise<void> {
+    const code = cleanCode(new URLSearchParams(location.search).get('duel') ?? '')
+    if (code) { this.duelCode = code; history.replaceState(null, '', location.pathname) }
+    try {
+      const m = await import('./online/firebase')
+      this.net = new m.Online(); this.authMessage = m.authMessage
+    } catch { this.toast('Fitur online belum bisa dimuat. Periksa internet Anda'); return }
+    this.cloud = new CloudSync(this.storage(), this.net, {
+      read: () => this.save, canApply: () => this.mode === 'menu' && !this.dueling && !['profile', 'career-new', 'duel'].includes($('#screen').dataset.name ?? ''),
+      apply: (d) => this.adopt(d), ask: (cloud, at) => { this.question = { cloud, at }; this.askSave() }, changed: () => this.syncText(),
+    })
+    this.duel = new DuelSession(this.net, { changed: () => this.duelChanged(), begin: () => this.duelStart(), timeUp: () => this.duelEnd(), decided: (r) => this.duelDecided(r, homeRuns(this.derby.marks)), late: (r, room, side) => this.duelDecided(r, tally(this.duelist(), duelSeed(room), swingsOf(room, side)).hr, true), ranked: () => { this.ranks.at = 0; this.toast('Kemenangan masuk papan peringkat') } })
+    this.net.onAccount((u) => {
+      this.user = u; this.authReady = true; this.question = null; this.cloud!.link(u?.uid ?? null)
+      this.ranks = { step: 'muat', rows: [], mine: null, at: 0 }; if (u && this.duelTab === 'peringkat') void this.loadRanks()
+      if (!u) this.quitDuel()
+      this.redrawAccount()
+      if (this.duelCode && this.mode === 'menu' && $('#screen').dataset.name === 'title') this.show('duel')
+    })
+    window.setInterval(() => this.duelTick(), 250)
+    document.addEventListener('visibilitychange', () => { if (document.hidden) this.cloud?.flush() })
+    window.addEventListener('online', () => this.cloud?.flush())
+  }
+  private redrawAccount(): void { const n = $('#screen').dataset.name; if (this.mode === 'menu' && (n === 'title' || n === 'settings' || n === 'duel') && !$('#modal').innerHTML) this.refresh(n) }
+  /** Status simpanan berubah sering, jadi hanya teksnya yang diganti. */
+  private syncText(): void { const e = document.querySelector<HTMLElement>('[data-sync]'); if (e && this.cloud) { e.textContent = A.statusText(this.accountView()); e.className = `s-${this.cloud.status}` } }
+  /** Pasang simpanan dari akun tanpa menandainya sebagai perubahan baru. */
+  private adopt(d: SaveData): void {
+    const c = this.cloud; this.cloud = null
+    this.persist({ ...d, career: d.career ?? K.newCareer(d.profile, this.newSeed()) }); this.cloud = c
+    this.draft = { ...this.save.profile }; this.sel = null; this.starSeed = null; this.question = null
+    const n = $('#screen').dataset.name; this.show(n && ['settings', 'play', 'shop', 'gym', 'squad', 'season', 'shelf'].includes(n) ? n : 'title')
+    this.toast('Progres dari akun sudah dipasang')
+  }
+  private askSave(): void { const q = this.question; if (!q || this.mode !== 'menu') return; this.modal(A.chooseSave(this.save, q.cloud, q.at)); $('#modal').className = 'save-ask' }
+  private async signIn(): Promise<void> {
+    if (!this.net || this.authBusy) return
+    this.authBusy = true
+    // Jendela Google dibuka sebelum layar digambar ulang agar tetap dihitung sebagai klik pemain.
+    const p = this.net.signIn(); this.redrawAccount()
+    try { await p; this.toast('Berhasil masuk') } catch (e) { const t = this.authMessage(e); if (t) this.toast(t) }
+    this.authBusy = false; this.redrawAccount()
+  }
+  private async erase(): Promise<void> {
+    if (!this.net) return
+    this.closeModal(); this.cloud?.link(null)
+    try { await this.net.erase(); this.cloud?.forget(); this.toast('Akun dan simpanannya sudah dihapus') }
+    catch (e) { this.cloud?.link(this.user?.uid ?? null); const t = this.authMessage(e); if (t) this.toast(t) }
+  }
+
+  // ---------- Duel Pukulan ----------
+  private duelist(): DuelPlayer { const p = this.save.career?.profile ?? this.save.profile; return { uid: this.user?.uid ?? '', name: p.name.trim().slice(0, 14) || 'Senja', hero: p.hero, color: p.color, hand: p.hand, clubId: p.clubId } }
+  private duelChanged(): void {
+    if (this.dueling) { if (this.duel!.step === 'usai') this.duelResult(); else if (this.state && this.mode === 'derbi') this.duelBoard(); return }
+    if (this.duel!.step === 'siap') this.duelTab = 'duel'
+    if ($('#screen').dataset.name === 'duel') this.refresh('duel')
+  }
+  /** Ambil papan peringkat; salinan yang masih baru dipakai lagi. */
+  private async loadRanks(): Promise<void> {
+    const uid = this.user?.uid, now = Date.now()
+    if (!this.net || !uid || (this.ranks.at && now - this.ranks.at < RANK.freshMs)) return
+    this.ranks = { ...this.ranks, at: now, step: this.ranks.rows.length ? 'ada' : 'muat' }
+    try { const r = await this.net.ranks(uid); if (this.user?.uid !== uid) return; this.ranks = { ...r, step: 'ada', at: now } } catch { this.ranks = { ...this.ranks, step: 'gagal', at: 0 } }
+    if ($('#screen').dataset.name === 'duel' && this.duelTab === 'peringkat' && !this.dueling) this.refresh('duel')
+  }
+  private duelTick(): void {
+    const d = this.duel
+    if (!d) return
+    d.tick()
+    if (d.step === 'lobi') return
+    const c = document.querySelector('[data-count]'), l = document.querySelector('[data-left]')
+    if (c && d.step === 'siap') c.textContent = String(d.countdown || '…')
+    if (l && !d.foeGone) l.textContent = D.timeText(d.left)
+  }
+  private duelMarks(): { marks: DerbyMark[]; foe: DerbyMark[] } { const d = this.duel!, seed = duelSeed(d.room!); return { marks: this.derby.marks, foe: d.foe ? tally(d.foe, seed, d.foeSwings).marks : [] } }
+  private duelBoard(): void { const d = this.duel!; if (!d.room || !d.foe) return; const m = this.duelMarks(); D.renderDuelBoard({ me: this.duelist(), foe: d.foe, marks: m.marks, foeMarks: m.foe, left: d.left, gone: d.foeGone }) }
+  private duelStart(): void {
+    const d = this.duel!, seed = duelSeed(d.room!)
+    this.derby = { seed, marks: [], far: 0 }; this.duelCode = ''
+    const s = duelState(this.duelist(), seed)
+    this.enterGame('derbi', s); this.dueling = true; this.view.avatar = { ...this.avatar(), hero: this.duelist().hero, color: this.duelist().color }
+    this.derbyPitch()
+    if (document.hidden) this.pause()
+  }
+  /** Sepuluh bola selesai atau waktu habis. */
+  private duelEnd(): void { if (!this.dueling || this.duel!.step !== 'main') return; this.timers = []; this.director.stop('FINAL'); this.closeModal(); if (this.director.clock.paused) { this.director.clock.resume(); suspendAudio(false) } this.duel!.done(); this.duelResult() }
+  private duelResult(): void {
+    const d = this.duel!
+    if (!d.room || !d.foe) return
+    const seed = duelSeed(d.room), me = this.duelist(), focus = (document.activeElement as HTMLElement | null)?.dataset.act
+    const html = D.duelEnd(me, d.foe, tally(me, seed, d.swings), tally(d.foe, seed, d.foeSwings), d.result, { gone: d.foeGone, next: !!d.room.next, foeLeft: !!d.room.left?.[d.side === 'host' ? 'guest' : 'host'] })
+    if (html === this.duelHtml && $('#modal').innerHTML) return
+    this.duelHtml = html; this.modal(html); $('#modal').className = 'duel-win'
+    const l = document.querySelector('#modal [data-left]'); if (l) l.textContent = D.timeText(d.left)
+    if (focus) document.querySelector<HTMLElement>(`#modal [data-act="${focus}"]`)?.focus()
+  }
+  private duelHtml = ''
+  private duelDecided(r: DuelResult, n: number, late = false): void {
+    const d = this.save.duel, k = r.verdict === 'menang' ? 'w' : r.verdict === 'kalah' ? 'l' : 'd'
+    this.persist({ duel: { ...d, [k]: d[k] + 1, best: Math.max(d.best, n) } })
+    if (late) { this.toast(k === 'w' ? 'Duel tadi Anda menangkan' : k === 'l' ? 'Duel tadi dimenangkan lawan' : 'Duel tadi berakhir seri'); if ($('#screen').dataset.name === 'duel' && this.duel!.step === 'lobi') this.refresh('duel') } else sound(k === 'w' ? 'menang' : k === 'l' ? 'kalah' : 'tepuk')
+  }
+  /** Keluar di tengah duel dihitung kalah. */
+  private quitDuel(): void { if (this.duel && this.duel.step !== 'lobi' && this.duel.quit()) this.persist({ duel: { ...this.save.duel, l: this.save.duel.l + 1 } }); if (this.duel) this.duel.error = '' }
+  private async shareDuel(): Promise<void> {
+    const code = this.duel?.code
+    if (!code) return
+    const url = `${location.origin}${location.pathname}?duel=${code}`, text = `Lawan aku di Liga Senja! Kode ruang: ${code}`
+    try { if (navigator.share && matchMedia('(hover:none)').matches) await navigator.share({ title: 'Liga Senja', text, url }); else { await navigator.clipboard.writeText(`${text}\n${url}`); this.toast('Tautan duel disalin') } }
+    catch (e) { if ((e as Error).name !== 'AbortError') this.toast(`Tidak bisa menyalin. Kirim kode ${code}`) }
+  }
+
   // ---------- Adegan & Baca Ulang ----------
   startScenario(seed?: number): void {
     const s = openingScene(avatarPlayer(this.save.profile, startAttrs()), seed)
@@ -568,7 +713,7 @@ export class App {
   private tutorDone(): void {
     const t = this.tutor
     this.persist({ tutorialDone: true }); this.director.stop('FINAL')
-    this.modal(T.tutorResult({ ...t, windows: windowsFor(batterNow(this.state!).contact) }))
+    this.modal(T.tutorResult({ ...t, windows: windowsFor(batterNow(this.state!).contact, batterNow(this.state!).perk) }))
   }
 
   // ---------- Pause ----------
@@ -583,8 +728,8 @@ export class App {
   }
   private pauseModal(): void {
     const m = this.mode, a = this.active, t = this.tutor, g = this.derby
-    const mode = m === 'laga' ? M.MODE_NAME[a?.kind ?? 'cepat'] : { latihan: 'Latihan bebas', tutorial: 'Tutorial', derbi: 'Home Run Derbi', adegan: 'Adegan 3–4', baca: 'Baca Ulang', menu: '' }[m]
-    const note = m === 'tutorial' ? `Langkah ${t.step + 1} dari 3: ${T.STEP[t.step]}` : m === 'derbi' ? `${homeRuns(g.marks)} home run dari ${g.marks.length} bola` : `${this.drill.balls} bola, ${this.drill.right} keputusan zona benar`
+    const mode = m === 'laga' ? M.MODE_NAME[a?.kind ?? 'cepat'] : { latihan: 'Latihan bebas', tutorial: 'Tutorial', derbi: this.dueling ? 'Duel Pukulan' : 'Home Run Derbi', adegan: 'Adegan 3–4', baca: 'Baca Ulang', menu: '' }[m]
+    const note = m === 'tutorial' ? `Langkah ${t.step + 1} dari 3: ${T.STEP[t.step]}` : this.dueling ? 'Waktu duel tetap berjalan. Keluar sekarang dihitung kalah.' : m === 'derbi' ? `${homeRuns(g.marks)} home run dari ${g.marks.length} bola` : `${this.drill.balls} bola, ${this.drill.right} keputusan zona benar`
     $('#modal').className = 'pause'
     this.modal(pauseMenu({ settings: this.save.settings, profile: this.save.profile, state: this.state!, mode, note, match: m === 'laga' || m === 'adegan' || m === 'baca', saved: m === 'laga' }))
   }
@@ -609,6 +754,7 @@ export class App {
     for (const ev of ['pointerdown', 'keydown'] as const) window.addEventListener(ev, () => unlockAudio(), { once: true })
     document.addEventListener('change', (e) => { const t = e.target as HTMLInputElement, k = t.dataset.cfg; if (!k) return; const c = this.cfg as unknown as Record<string, string | number>; c[k] = k === 'speed' ? Number(t.value) : k === 'seed' ? Math.max(0, Math.floor(Number(t.value) || 0)) : t.value; if (k === 'seed') this.drillNo = 0; t.blur() })
     document.addEventListener('input', (e) => { const t = e.target as HTMLInputElement; if (t.id === 'p-name') { this.draft.name = t.value; $('#me-name').textContent = t.value.trim() || 'Senja' } })
+    document.addEventListener('submit', (e) => { const f = e.target as HTMLFormElement; if (f.dataset.form !== 'duel-join') return; e.preventDefault(); this.act('duel-join', {}) })
     window.addEventListener('keydown', (e) => {
       if (e.repeat || (e.target instanceof HTMLInputElement)) return
       if (e.code === 'Escape' || e.code === 'KeyP') { if (this.pausedByUser) this.resume(); else this.pause() }
@@ -633,6 +779,23 @@ export class App {
       case 'quick': this.quickTab = 'lawan'; this.show(a); break
       case 'quick-tab': this.quickTab = v as QuickTab; this.refresh('quick'); break
       case 'hub': case 'settings': case 'play': case 'shop': case 'shelf': case 'derby': this.show(a); break
+      case 'account': this.show('settings'); break
+      case 'sign-in': void this.signIn(); break
+      case 'sign-out': this.question = null; this.closeModal(); void (this.cloud?.drain() ?? Promise.resolve()).then(() => this.net?.signOut()).then(() => this.toast('Sudah keluar. Progres tetap ada di perangkat ini')); break
+      case 'sync-now': this.cloud?.check(); break
+      case 'sync-ask': this.askSave(); break
+      case 'sync-pick': this.question = null; this.closeModal(); void this.cloud?.choose(v === 'akun' ? 'akun' : 'perangkat', freshSave).then(() => this.redrawAccount()); break
+      case 'erase-ask': this.modal(A.eraseModal()); break
+      case 'erase': void this.erase(); break
+      case 'duel': if (!this.duel) { this.toast('Fitur online belum siap'); break } this.quitDuel(); this.duelTab = 'duel'; this.show('duel'); break
+      case 'duel-tab': this.duelTab = v as D.DuelTab; if (v === 'peringkat') void this.loadRanks(); this.refresh('duel'); break
+      case 'rank-retry': void this.loadRanks(); this.refresh('duel'); break
+      case 'duel-search': void this.duel?.search(this.duelist()); break
+      case 'duel-host': void this.duel?.host(this.duelist()); break
+      case 'duel-join': { const code = cleanCode($<HTMLInputElement>('#duel-code').value); this.duelCode = code; if (code.length < 5) { this.toast('Kode terdiri dari lima huruf atau angka'); break } void this.duel?.join(this.duelist(), code); break }
+      case 'duel-cancel': this.quitDuel(); this.duelCode = ''; this.refresh('duel'); break
+      case 'duel-share': void this.shareDuel(); break
+      case 'duel-again': { const d = this.duel!, from = d.code, next = d.room?.next, foe = d.foe?.name ?? ''; d.quit(); this.show('duel'); if (next) void d.join(this.duelist(), next); else void d.host(this.duelist(), from, foe); break }
       case 'allstar': this.starTab = regionOf(this.save.profile.clubId); this.show(a); break
       case 'star-tab': this.starTab = v as Region; this.refresh('allstar'); break
       case 'q-set': { this.quickCfg = { ...this.quickCfg, [d.k!]: d.k === 'side' ? Number(v) : v }; const at = document.querySelector<HTMLElement>(`[data-act=q-set][data-k="${d.k}"]:focus`) != null; this.refresh('quick'); if (at) document.querySelector<HTMLElement>(`[data-act=q-set][data-k="${d.k}"][data-v="${v}"]`)?.focus({ preventScroll: true }); break }

@@ -18,6 +18,9 @@ export interface PitchPlan {
   jurus?: PitchJurus
 }
 
+/** Kemampuan gear: jendela waktu (ms), laju bola (m/s), start lari (detik), dan tambahan isi meter (0..1). */
+export interface Perk { perfect?: number; good?: number; edge?: number; exit?: number; jump?: number; charge?: number }
+
 export interface Player {
   id: string
   name: string
@@ -27,6 +30,8 @@ export interface Player {
   speed: number
   /** Indeks sprite roster (0..31) atau -1 untuk avatar. */
   look: number
+  /** Hanya avatar yang memakai gear. */
+  perk?: Perk
 }
 
 export type BaseIx = 0 | 1 | 2 | 3

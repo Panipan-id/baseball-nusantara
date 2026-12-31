@@ -104,7 +104,7 @@ export function walkOffNeed(s: MatchState): number | null {
 /** Hitung akibat satu pitch tanpa mengubah state. `swing` relatif terhadap release. */
 export function resolvePitch(s: MatchState, swing: number | null): Outcome {
   const plan = currentPlan(s), b = batterNow(s), boost = boostNow(s)
-  const verdict = judge({ releaseAt: 0, flightMs: plan.flightMs, swingAt: swing, inZone: inZone(plan), contact: b.contact })
+  const verdict = judge({ releaseAt: 0, flightMs: plan.flightMs, swingAt: swing, inZone: inZone(plan), contact: b.contact, perk: b.perk })
   const base = { id: `${s.id}:${s.pitchNo}`, pitchNo: s.pitchNo, verdict, plan, batterId: b.id, ...(boost ? { boost } : {}) }
   switch (verdict.grade) {
     case 'BALL': return { ...base, kind: s.balls >= 3 ? 'WALK' : 'BALL' }
@@ -139,7 +139,7 @@ export function commitOutcome(s: MatchState, o: Outcome): boolean {
   if (s.over || o.pitchNo !== s.pitchNo || o.id !== `${s.id}:${s.pitchNo}`) return false
   s.pitchNo++
   s.recent = [...s.recent, o.plan.type].slice(-3)
-  if (o.batterId === s.avatarId) { s.power = chargeUp(powerOf(s), o); chargeRival(s, o) }
+  if (o.batterId === s.avatarId) { s.power = chargeUp(powerOf(s), o, findPlayer(s, o.batterId).perk?.charge); chargeRival(s, o) }
   else { const r = rivalOf(s); if (r && o.batterId === starOf(s)!.id) r.star = armStar(chargeUp(r.star, o), foeClub(s)) }
   const st = s.stats[o.batterId]!
   switch (o.kind) {

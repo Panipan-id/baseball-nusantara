@@ -17,7 +17,7 @@ const heads = manifest.heads as unknown as Record<string, [number, number, numbe
 export const lookKey = (i: number): string => `p${String(i).padStart(2, '0')}`
 export const headInfo = (i: number): [number, number, number] => heads[lookKey(i)]!
 export async function preload(onProgress: (k: number) => void): Promise<void> {
-  const list = [...Array.from({ length: 32 }, (_, i) => `heads/${lookKey(i)}`), ...Array.from({ length: 32 }, (_, i) => `heads/b${lookKey(i).slice(1)}`), ...['garuda', 'batik', 'maung', 'komodo', 'megamendung', 'bromo', 'nusantara'].map((b) => `heroes/bat-${b}`), ...HEROES.flatMap((h) => [`heroes/${h.id}`, `heroes/back-${h.id}`, `heroes/face-${h.id}`]), ...CLOTHS.map((c) => `heroes/kain-${c}`), 'stadiums/festival', 'stadiums/pelabuhan', 'people/sari-tunjuk']
+  const list = [...Array.from({ length: 32 }, (_, i) => `heads/${lookKey(i)}`), ...Array.from({ length: 32 }, (_, i) => `heads/b${lookKey(i).slice(1)}`), 'heroes/bat-timnas', 'heroes/bat-garuda', ...HEROES.flatMap((h) => [`heroes/${h.id}`, `heroes/back-${h.id}`, `heroes/face-${h.id}`, `heroes/topi-${h.id}`]), ...CLOTHS.map((c) => `heroes/kain-${c}`), 'stadiums/festival', 'stadiums/pelabuhan', 'people/sari-tunjuk']
   let n = 0
   await Promise.all(list.map((p) => load(p).then(() => onProgress(++n / list.length))))
 }

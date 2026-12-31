@@ -1,6 +1,6 @@
 # Liga Senja
 
-Game baseball arcade 2D untuk browser. Satu tombol: baca lemparannya, tunggu, ayun. Berjalan lokal tanpa akun atau server.
+Game baseball arcade 2D untuk browser. Satu tombol: baca lemparannya, tunggu, ayun. Berjalan lokal tanpa akun atau server; akun Google dan duel online bersifat pilihan.
 
 ```bash
 npm install
@@ -11,6 +11,8 @@ npm run dev
 | --- | --- |
 | `npm test` | Tes logika (timing, aturan laga, lapangan, musim, simpanan) |
 | `npm run test:e2e` | Tes alur browser pada 1366×768 dan 844×390. Sekali saja sebelumnya: `npx playwright install chromium` |
+| `npm run online` | Game dengan login dan duel di `localhost:5201`, memakai emulator Firebase |
+| `npm run test:online` | Tes aturan basis data dan duel dua pemain. Hentikan `npm run online` dulu |
 | `npm run typecheck`, `npm run build` | Pemeriksaan tipe dan build produksi ke `dist/` |
 | `npm run assets` | Potong ulang sprite dari `art-source/` ke `public/assets/` |
 
@@ -19,6 +21,8 @@ npm run dev
 **Adegan pembuka (bawah ke-9, 3–4):** tombol **Adegan 3–4** di menu. Tahan slider pertama, ayun changeup kedua tepat waktu.
 
 **Mode:** Latihan, Karier, Laga Cepat (30 kota, enam stadion), Piala Nusantara (16 kota, sistem gugur), Home Run Derbi (10 bola), dan All Star (Barat lawan Timur). Lemari piala menyimpan gelar, rekor derbi, dan Album Kota. 
+
+**Akun dan duel online:** login Google menyimpan progres ke akun, dan Duel Pukulan mempertemukan dua pemain lewat kode ruang atau pencarian acak. Kemenangan dari pencarian acak masuk papan peringkat. Keduanya memakai proyek Firebase `baseball-95525`; penyiapannya di [docs/ONLINE.md](docs/ONLINE.md).
 
 **Level, energi, koin, toko:** Karier, Piala, dan All Star memakai 4 energi dan memberi XP serta koin. Laga Cepat, derbi, dan Latihan bebas energi tanpa hadiah. Energi terisi satu tiap 6 menit, penuh saat naik level, atau diisi dengan koin. Toko menjual bungkus kartu pemain, pemain pilihan, dan gear. Semua memakai koin permainan, tanpa uang nyata. Angkanya ada di `ACCOUNT` dan `DECK` pada `src/data/balance.ts`; peluang kartu yang ditampilkan di toko dibaca dari angka yang sama. Batas energi dan isi kartu acak ditambahkan atas permintaan pemilik proyek dan berbeda dari `CLAUDE.md` bagian 8.
 
@@ -52,7 +56,7 @@ npm run dev
 
 **Beranda:** `src/ui/home.ts`. Skor di jadwal ditulis dari sisi klub sendiri; "vs" berarti kandang, "di" berarti tandang.
 
-**Toko:** `src/ui/shop.ts`, gambar gear di `src/ui/gearArt.ts`. Harga dan isi bungkus tetap di `src/data/balance.ts` dan `src/career/roster.ts`.
+**Toko:** `src/ui/shop.ts`, gambar gear di `src/ui/gearArt.ts`. Isi bungkus ada di `src/data/balance.ts`; daftar gear, harga, bonus, dan kemampuannya di `src/data/gear.ts`.
 
 **Skuad dan klasemen:** `src/ui/club.ts` untuk skuad, `src/ui/season.ts` untuk jadwal, klasemen, dan bagan playoff.
 
@@ -72,9 +76,11 @@ npm run dev
 
 **Pelari dan penjaga:** `src/game/art/mini.ts` menggambar semua karakter kecil. `miniPose` berisi pose lari, tangkap, lempar, luncur, dan sorak, sedangkan `Motion` menyambung pergantian gerak. Wajah kostum (`heroes/face-*`) dan kepala tampak belakang (`heads/b*`) dibuat dari sprite asli oleh `npm run assets`.
 
-**Pitcher dan pemain bertahan:** pose kunci pitcher ada di `PK` pada `src/game/art/rig.ts` (0..1 ancang-ancang, 1 release) dan dihaluskan oleh `pitcherFrame`. Tangan pada release harus tetap di titik `HAND` pada `src/core/pitch.ts`; ada tesnya. Kepala dipotong dari sprite roster oleh `scripts/roster-heads.mjs`.
+**Pitcher dan pemain bertahan:** pose kunci pitcher ada di `PK` pada `src/game/art/rig.ts` (0..1 ancang-ancang, 1 release) dan dihaluskan oleh `pitcherFrame`. Tangan pada release harus tetap di titik `HAND` pada `src/core/pitch.ts`; ada tesnya. Gambar 32 rekan setim (tubuh, kepala depan, dan kepala belakang) dibuat oleh `scripts/squad.mjs`; satu baris di `SQUAD` untuk tiap pemain. Logo klub, maskot, lencana, pelatih, dan pemandu dipotong dari `art-source/` lalu dirapikan garisnya oleh `scripts/sharpen.mjs`.
 
-**Karakter pemukul:** `npm run assets` memotong kepala tampak belakang (`back-*`) dan ubin kain (`kain-*`) dari sprite karakter lewat `scripts/hero-back.mjs`. Warna dan bagian kostum ada di `src/game/art/kits.ts`, penutup wajah di `src/game/art/backs.ts`. Kostum Timnas, Garuda, dan Betawi mengikuti warna seragam profil; sembilan kostum lain memakai warna aslinya.
+**Karakter dan gear per bagian:** Karakter tersusun dari badan, helm, bat, dua sarung, dan sepatu. `npm run assets` membuat semuanya: lapisan Timnas dan Maung diambil dari `art-source/lapis/`, sepuluh kostum lain digambar di `scripts/wardrobe.mjs` pada kanvas yang sama, lalu dipotong oleh `scripts/layers.mjs`. `src/ui/figure.ts` menyusun campuran gear di menu, sedangkan `src/game/art/kits.ts` dan `backs.ts` memakainya di arena. Kemampuan gear dijumlahkan dan dibatasi `PERK_CAP`, hanya melebarkan jendela waktu, dan tidak dipakai di Duel.
+
+**Karakter pemukul:** Warna dan bagian kostum ada di `src/game/art/kits.ts`, kepala tampak belakang di `src/game/art/backs.ts`. Kostum Timnas dan Garuda mengikuti warna seragam profil; sepuluh kostum lain memakai warna aslinya.
 
 **Lemari Piala dan Piala Nusantara:** Lemari berisi gelar piala, gelar tiap liga, home run karier, rekor derbi, kota yang dikalahkan, dan bat yang dimiliki. Album Kota memuat 30 stiker; klub sendiri otomatis tertempel karena tidak pernah menjadi lawan. Bagan piala dua sisi menandai jalur pemain. Kodenya di `src/ui/trophies.ts`.
 

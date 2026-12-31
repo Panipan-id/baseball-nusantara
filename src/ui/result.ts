@@ -7,6 +7,7 @@ import { lifeXp } from '../career/career'
 import { levelOf } from '../career/account'
 import type { Recap, SaveData, TurnRecord } from '../storage/save'
 import { asset, esc } from './dom'
+import { figure } from './figure'
 import { coin } from './home'
 import { confetti, halfName, lineScore, runnersText, statLine, swirl } from './hud'
 import { MODE_NAME } from './modes'
@@ -32,10 +33,10 @@ export function result(r: Recap, s: SaveData): string {
   const l = rw && c ? levelOf(lifeXp(c)) : null
   return `<section class="final ${won ? 'won' : 'lost'}"><div class="final-back" aria-hidden="true">${won ? `<div class="rays"></div>${swirl('a')}${swirl('b')}${confetti()}` : `${swirl('a')}${swirl('b')}`}</div>
   <header class="verdict">${side(me)}<h2><span>${won ? 'Menang' : 'Kalah'}</span> <b>${score(m, me)}–${score(m, foe)}</b></h2>${side(foe)}<p>${cup ? 'Juara Piala Nusantara · ' : ''}${MODE_NAME[r.kind]} · ${STADIUM_NAME[m.stadium] ?? ''}${m.inning > 9 ? ` · ${m.inning} inning` : ''}</p></header>
-  <div class="final-hero"><div class="boom"></div><img class="photo" src="${asset(`panels/${cup ? 'piala' : won ? 'juara' : 'tos'}`)}" alt=""><img class="me-img" src="${asset(`heroes/${s.profile.hero}`)}" alt="Avatar ${esc(s.profile.name)}"><div class="say"><p>${comment(m, won, !!replay)}</p><img src="${asset(won ? 'people/sari-senang' : 'people/sari-sedih')}" alt=""></div></div>
+  <div class="final-hero"><div class="boom"></div><img class="photo" src="${asset(`panels/${cup ? 'piala' : won ? 'juara' : 'tos'}`)}" alt=""><img class="me-img" src="${figure(s.profile.hero)}" alt="Avatar ${esc(s.profile.name)}"><div class="say"><p>${comment(m, won, !!replay)}</p><img src="${asset(won ? 'people/sari-senang' : 'people/sari-sedih')}" alt=""></div></div>
   <div class="paper final-card">${lineScore(m)}
   <div class="duo"><div><h3>${esc(s.profile.name)}</h3>${statLine(m)}</div>
-  <div class="mvp" style="--c:${clubById(m.teams[m.winner ?? 0].clubId).primary}"><span class="face"><img src="${asset(best.p.look < 0 ? `heroes/${s.profile.hero}` : faceArt(best.p.look))}" alt=""></span><div><small>Pemain terbaik</small><b>${esc(best.p.name)}</b><small>${mine ? 'Itu Anda! ' : ''}${deeds(best.st)}</small></div></div></div>
+  <div class="mvp" style="--c:${clubById(m.teams[m.winner ?? 0].clubId).primary}"><span class="face"><img src="${best.p.look < 0 ? figure(s.profile.hero) : asset(faceArt(best.p.look))}" alt=""></span><div><small>Pemain terbaik</small><b>${esc(best.p.name)}</b><small>${mine ? 'Itu Anda! ' : ''}${deeds(best.st)}</small></div></div></div>
   ${rw ? `<ul class="reward">${rw.levelUp ? `<li class="up">Naik ke level ${rw.levelUp}! +${ACCOUNT.levelCoins} koin, energi penuh</li>` : ''}<li class="xp" style="--v:${(l!.into / l!.need) * 100}%"><b>+${rw.xp} XP</b><i></i><small>Level ${l!.level}, ${l!.into}/${l!.need}</small></li><li>${coin} +${rw.coins} koin</li>${rw.points ? `<li>+${rw.points} poin latihan</li>` : ''}${rw.mission ? `<li>Misi selesai: ${rw.mission}</li>` : ''}</ul>` : ''}
   <div class="final-end">${replay ? `<div class="reread"><div><b>Baca Ulang</b><p>${turnText(replay)}</p></div><button class="btn" data-act="reread">Coba lagi giliran ini</button></div>` : ''}
   <footer>${r.kind === 'karier' ? '<button class="btn gold" data-act="title">Ke beranda</button>' : r.kind === 'piala' ? '<button class="btn gold" data-act="cup">Ke bagan piala</button>' : '<button class="btn ghost" data-act="title">Menu utama</button><button class="btn gold" data-act="rematch">Tanding ulang</button>'}</footer></div></div></section>`

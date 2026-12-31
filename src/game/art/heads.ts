@@ -4,7 +4,7 @@ import { INK, disc, limb, path, shape, tone, type Ctx, type P } from './draw'
 
 /** Kepala dari belakang, digambar vektor mengikuti kostum pada art-source/2.webp. Pusat (0,0), radius ~60. */
 export function headBack(ctx: Ctx, hero: HeroId | null, color: string, skin: string): void {
-  if (hero && backHead(ctx, hero, color, skin)) return
+  if (hero && backHead(ctx, hero, skin)) return
   disc(ctx, 0, 46, 24, 18, skin) // leher
   switch (hero) {
     case 'garuda':

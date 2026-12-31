@@ -6,8 +6,8 @@ import { headInfo, img, lookKey } from './assets'
 import type { Look } from './art/rig'
 import { HERO_SKIN } from './art/heads'
 
-export interface AvatarLook { hero: HeroId; color: string; bat: string }
-export const avatarLook = (a: AvatarLook, secondary = '#ffffff', number = '7'): Look => ({ primary: a.color, secondary, skin: HERO_SKIN[a.hero], hero: a.hero, head: null, headW: 1, headH: 1, headCx: 0, number })
+export interface AvatarLook { hero: HeroId; color: string; bat: string; /** Kostum asal tiap bagian; kosong berarti sama dengan `hero`. */ helm?: HeroId; gloves?: HeroId; shoes?: HeroId }
+export const avatarLook = (a: AvatarLook, secondary = '#ffffff', number = '7'): Look => ({ primary: a.color, secondary, skin: HERO_SKIN[a.hero], hero: a.hero, helm: a.helm ?? a.hero, gloves: a.gloves ?? a.hero, shoes: a.shoes ?? a.hero, head: null, headW: 1, headH: 1, headCx: 0, number })
 export function lookOf(p: Player, clubId: string, slot: number, avatar: AvatarLook | null): Look {
   const c = clubById(clubId)
   if (p.look < 0 && avatar) return avatarLook(avatar, '#ffffff', '7')

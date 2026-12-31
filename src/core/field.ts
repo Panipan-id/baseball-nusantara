@@ -22,13 +22,13 @@ export const fenceAt = (deg: number): number => FIELD.fenceBase + FIELD.fenceExt
 export const polar = (deg: number, d: number): { x: number; y: number } => ({ x: d * Math.sin(deg * RAD), y: d * Math.cos(deg * RAD) })
 
 export function launchFor(batter: Player, c: Contact, r: Rng, derby = false): Play['launch'] {
-  const w = windowsFor(batter.contact)
+  const w = windowsFor(batter.contact, batter.perk)
   const side = batter.hand === 'R' ? 1 : -1
   const spread = range(r, -FIELD.spreadDeg, FIELD.spreadDeg)
   let angle = (c.delta / w.good) * FIELD.timingDeg * side + FIELD.locationDeg * c.pitchX + spread
   const jit = range(r, -FIELD.speedJitter, FIELD.speedJitter)
   const perfect = c.grade === 'PERFECT'
-  const speed = (perfect ? FIELD.perfectSpeed + FIELD.perfectPower * batter.power : FIELD.goodSpeed + FIELD.goodPower * batter.power) + jit
+  const speed = (perfect ? FIELD.perfectSpeed + FIELD.perfectPower * batter.power : FIELD.goodSpeed + FIELD.goodPower * batter.power) + (batter.perk?.exit ?? 0) + jit
   const roll = r(), mixes = derby ? DERBY : FIELD, m = perfect ? mixes.mixPerfect : mixes.mixGood
   const lie: 0 | 1 | 2 = roll < m[0]! ? 0 : roll < m[0]! + m[1]! ? 1 : 2
   const loft = range(r, FIELD.angles[lie]![0]!, FIELD.angles[lie]![1]!)
@@ -109,7 +109,7 @@ export function playLaunch(ctx: PlayContext, launch: Play['launch']): Play {
   const fl = flyBall(launch)
   const events = [...fl.events]
   const spots = (ctx.defense ?? DEFENSE).map(([a, d]) => polar(a, d))
-  const cands: Candidate[] = [{ id: ctx.batter.id, from: 0, speed: ctx.batter.speed }]
+  const cands: Candidate[] = [{ id: ctx.batter.id, from: 0, speed: ctx.batter.speed, ...(ctx.batter.perk?.jump ? { jump: ctx.batter.perk.jump } : {}) }]
   ctx.bases.forEach((id, i) => { if (id) cands.push({ id, from: i + 1, speed: ctx.speedOf(id) }) })
   const fielders: Key[][] = spots.map((p) => [{ t: 0, ...p }, { t: FIELD.reactS, ...p }])
   const base = { launch, flight: Math.min(fl.firstBounce, fl.homer ?? Infinity) }

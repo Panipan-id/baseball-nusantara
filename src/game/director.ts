@@ -58,7 +58,7 @@ export class Director {
   start(turn: Turn): void {
     this.turn = turn; this.outcome = null; this.contactAt = null; this.field = null; this.committed = false; this.resultShown = false; this.skipped = false
     this.flags.clear(); this.eventIx = 0
-    this.runner = new PitchRunner(turn.plan, this.clock.now(), turn.first ? PHASE.setFirstMs : PHASE.setMs, turn.batter.contact)
+    this.runner = new PitchRunner(turn.plan, this.clock.now(), turn.first ? PHASE.setFirstMs : PHASE.setMs, turn.batter.contact, turn.batter.perk)
     this.set(turn.first ? 'INTRO' : 'SET')
   }
   stop(p: Phase = 'IDLE'): void { this.turn = null; this.runner = null; this.outcome = null; this.field = null; this.contactAt = null; this.set(p) }

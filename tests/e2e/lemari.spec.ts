@@ -20,6 +20,6 @@ for (const isi of [false, true]) test(`lemari ${isi ? 'terisi' : 'kosong'}: papa
 test('benda di rak membuka tempat meraihnya', async ({ page }) => {
   await boot(page, true); const buka = async (name: RegExp, to: string): Promise<void> => { await page.evaluate(() => (window as any).__liga.show('shelf')); await page.getByRole('button', { name }).click(); await expect(page.locator('#screen')).toHaveAttribute('data-name', to) }
   await buka(/^Piala Nusantara, 12/, 'cup'); await buka(/^Juara Nasional, belum diraih/, 'season'); await buka(/^Rekor derbi, 117, Terjauh 141 m/, 'derby'); await buka(/^Kota dikalahkan, 3/, 'quick')
-  await buka(/^Bat Batik, belum dimiliki, 180 koin/, 'shop'); await expect(page.locator('.goods li')).toHaveCount(6); await buka(/^Bat Garuda, dimiliki/, 'shop'); await expect(page.locator('.goods li')).toHaveCount(2)
+  await buka(/^Bat Batik, belum dimiliki, 180 koin/, 'shop'); await expect(page.locator('.goods li')).toHaveCount(14); await buka(/^Bat Garuda, dimiliki/, 'shop'); await expect(page.locator('.goods li')).toHaveCount(2)
   await page.evaluate(() => (window as any).__liga.show('shelf')); await expect(page.locator('.shelf .league-tag')).toHaveText('15 gelar')
 })

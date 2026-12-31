@@ -8,9 +8,9 @@ const h = FIELD.baseM / Math.SQRT2
 export const BASE_POS: ReadonlyArray<{ x: number; y: number }> = [{ x: 0, y: 0 }, { x: h, y: h }, { x: 0, y: 2 * h }, { x: -h, y: h }, { x: 0, y: 0 }]
 export const dist = (a: { x: number; y: number }, b: { x: number; y: number }): number => Math.hypot(a.x - b.x, a.y - b.y)
 
-export interface Candidate { id: string; from: number; speed: number }
+export interface Candidate { id: string; from: number; speed: number; /** Detik yang dihemat pemukul saat meninggalkan home. */ jump?: number }
 export interface Advance extends Candidate { to: number }
-export const arrival = (c: Candidate, base: number): number => ((base - c.from) * FIELD.baseM) / runSpeed(c.speed)
+export const arrival = (c: Candidate, base: number): number => ((base - c.from) * FIELD.baseM) / runSpeed(c.speed) - (c.jump ?? 0)
 
 /** Pelari terdepan dahulu. `throwArrive(base)` = waktu bola tiba. Mengembalikan base akhir tiap pelari. */
 export function decideAdvances(cands: Candidate[], throwArrive: (base: number) => number, batterReaches: boolean): Advance[] {

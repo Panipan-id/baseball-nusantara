@@ -28,7 +28,7 @@ test('adegan pembuka: tahan slider, double, skor 4–4', async ({ page }) => {
   const errs = await boot(page, done)
   await page.getByRole('button', { name: 'Main', exact: true }).click(); await page.getByRole('button', { name: 'Adegan 3–4' }).click()
   await expect(page.locator('.intro-card')).toContainText('Tertinggal 3–4')
-  await expect(page.locator('#result')).toContainText('Ball', { timeout: 8000 })
+  await page.waitForFunction(() => document.querySelector('#result')?.textContent?.includes('Ball'), null, { timeout: 8000, polling: 'raf' })
   await expect(page.locator('.lamps.b .on')).toHaveCount(2)
   await swing(page, 0, 'spasi', 1)
   expect(await outcome(page)).toMatchObject({ grade: 'PERFECT', play: 'DOUBLE' })

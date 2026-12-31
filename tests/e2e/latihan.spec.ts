@@ -14,7 +14,7 @@ test('latihan: pilihan lemparan berlaku pada bola berikutnya dan Spasi tetap men
   await page.evaluate(() => window.__liga.nextDrill()); await page.waitForFunction(() => window.__liga.director.phase === 'FLIGHT')
   const p = await page.evaluate(() => window.__liga.director.turn.plan); expect(p).toMatchObject({ type: 'curveball', x: 0.7, y: 0.65 }); expect(p.flightMs).toBeGreaterThan(1200)
   await page.keyboard.press('Space'); await page.waitForFunction(() => window.__liga.director.outcome); expect(await page.evaluate(() => window.__liga.director.outcome.verdict.delta)).not.toBeNull()
-  await expect(page.locator('#hint')).toContainText('Terlalu cepat', { timeout: 6000 }); await expect(page.locator('#board')).toContainText('1/1')
+  await expect(page.locator('#hint')).toContainText('Terlalu cepat', { timeout: 6000 }); await expect(page.locator('#board')).toContainText(/Zona benar1\/\d/)
   for (const q of ['#board', '#who', '#tools']) expect(pisah(await kotak(page, '#hint .sari p'), await kotak(page, q)), q).toBe(true)
   await expect(page.getByRole('button', { name: 'Curveball' })).toHaveAttribute('aria-pressed', 'true')
 })

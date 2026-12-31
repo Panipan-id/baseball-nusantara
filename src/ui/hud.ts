@@ -3,10 +3,11 @@ import { idealPress, windowsFor } from '../core/timing'
 import { PITCH_NAME } from '../core/pitch'
 import { starOf } from '../core/rival'
 import { PITCH_JURUS } from '../data/ultimates'
-import type { Play, Player } from '../core/types'
+import type { Perk, Play, Player } from '../core/types'
 import { clubById } from '../data/clubs'
 import { faceArt, overall } from '../data/players'
 import { $, asset, esc, signed } from './dom'
+import { figure } from './figure'
 
 const BASE_NAME = ['pertama', 'kedua', 'ketiga']
 export const halfName = (s: Pick<MatchState, 'side' | 'inning'>): string => `${s.side === 0 ? 'Atas' : 'Bawah'} ${s.inning}`
@@ -23,7 +24,7 @@ export function renderHud(s: MatchState, extraRuns = 0): void {
   $('#board').className = 'board duel-board'
   $('#board').innerHTML = `${side(0)}<div class="mid"><div class="inn"><span aria-label="${halfName(s)}">${s.side === 0 ? '▲' : '▼'}</span><b>${s.inning}</b></div>${diamond(s.bases)}<div class="count">${lamps('B', s.balls, 3, 'b')}${lamps('S', s.strikes, 2, 's')}${lamps('O', s.outs, 2, 'o')}</div></div>${side(1)}`
 }
-const faceOf = (p: Player, hero: string): string => `<span class="face"><img src="${asset(p.look < 0 ? `heroes/${hero}` : faceArt(p.look))}" alt=""></span>`
+const faceOf = (p: Player, hero: string): string => `<span class="face"><img src="${p.look < 0 ? figure(hero) : asset(faceArt(p.look))}" alt=""></span>`
 /** Bilah pemukul di bawah arena. Pitcher lawan hanya tampil saat laga. */
 export function renderBar(s: MatchState, hero: string, laga: boolean, note = 'Latihan'): void {
   const b = batter(s), n = batterNow(s), st = s.stats[b.id]!, foe = s.teams[s.side === 0 ? 1 : 0], pit = foe.lineup[0]!
@@ -40,7 +41,7 @@ export function showCutIn(p: Play, hero: string, far: number): void {
   const hr = p.kind === 'HOME_RUN', slam = p.runs.length === 4 && hr
   const say = slam ? 'Empat pelari pulang sekaligus!' : hr ? `Bola terbang ${far} meter!` : p.runs.length ? `${p.runs.length} run masuk!` : p.kind === 'TRIPLE' ? 'Tinggal satu base lagi!' : 'Pelari di posisi mencetak angka!'
   $('#art').className = `cut ${slam ? 'slam' : hr ? 'hr' : 'hit'}`
-  $('#art').innerHTML = `<div class="rays"></div>${swirl('a')}${swirl('b')}${hr ? confetti() : ''}<div class="boom"></div><img class="star-man" src="${asset(`heroes/${hero}`)}" alt=""><div class="say"><p>${say}</p><img src="${asset(hr ? 'people/sari-senang' : 'people/sari-tunjuk')}" alt=""></div>`
+  $('#art').innerHTML = `<div class="rays"></div>${swirl('a')}${swirl('b')}${hr ? confetti() : ''}<div class="boom"></div><img class="star-man" src="${figure(hero)}" alt=""><div class="say"><p>${say}</p><img src="${asset(hr ? 'people/sari-senang' : 'people/sari-tunjuk')}" alt=""></div>`
 }
 export function clearCutIn(): void { $('#art').className = ''; $('#art').innerHTML = '' }
 export function showVersus(s: MatchState, mode: string): void {
@@ -79,10 +80,10 @@ export function showResult(r: ResultText | null, field = false): void {
   e.className = `show ${r.tone} ${field ? 'field' : ''}`; e.innerHTML = `<strong>${esc(r.title)}</strong><span>${esc(r.sub)}</span>`
 }
 /** Garis waktu latihan: penanda tekan dan ideal beserta selisih bertanda. */
-export function showTimeline(o: Outcome | null, contact = 50, old: number | null = null): void {
+export function showTimeline(o: Outcome | null, contact = 50, old: number | null = null, perk?: Perk): void {
   const e = $('#timeline')
   if (!o) { e.hidden = true; return }
-  const w = windowsFor(contact), span = 170, pos = (d: number): number => 50 + (Math.max(-span, Math.min(span, d)) / span) * 48, seg = (v: number, c: string): string => `<i class="${c}" style="left:${pos(-v)}%;width:${pos(v) - pos(-v)}%"></i>`
+  const w = windowsFor(contact, perk), span = 170, pos = (d: number): number => 50 + (Math.max(-span, Math.min(span, d)) / span) * 48, seg = (v: number, c: string): string => `<i class="${c}" style="left:${pos(-v)}%;width:${pos(v) - pos(-v)}%"></i>`
   const d = o.verdict.delta
   e.hidden = false
   e.innerHTML = `<div class="tl-head"><span>${o.plan.jurus ? PITCH_JURUS[o.plan.jurus].name : PITCH_NAME[o.plan.type]} · ${(o.plan.flightMs / 1000).toFixed(2)} dtk</span><b>${d == null ? 'Tidak mengayun' : `${signed(d)} ms`}</b></div>

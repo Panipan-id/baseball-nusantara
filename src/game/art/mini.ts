@@ -1,6 +1,5 @@
-import type { HeroId } from '../../data/players'
-import { img } from '../assets'
 import { clamp01, disc, ease, ik, lerp, limb, lp, path, shadow, shape, tone, type Ctx, type P } from './draw'
+import { frontHead } from './backs'
 import { headBack } from './heads'
 import { kitOf } from './kits'
 import { cleat, drawHead, mitt, type Look } from './rig'
@@ -75,10 +74,9 @@ export class Motion {
   }
 }
 /** Wajah asli karakter kostum, dagu di (0,0). */
-function heroFace(ctx: Ctx, hero: HeroId, color: string, skin: string, q: number): void {
-  const im = img(`heroes/face-${hero}`)
-  if (im) ctx.drawImage(im, (-im.width / 2) * q, -(im.height - 4) * q, im.width * q, im.height * q)
-  else { ctx.save(); ctx.translate(0, -31); ctx.scale(0.5, 0.5); headBack(ctx, null, color, skin); ctx.restore() }
+function heroFace(ctx: Ctx, look: Look, q: number): void {
+  if (!look.hero || frontHead(ctx, look.hero, look.helm ?? look.hero, q)) return
+  ctx.save(); ctx.translate(0, -31); ctx.scale(0.5, 0.5); headBack(ctx, null, look.primary, look.skin); ctx.restore()
 }
 /** Helm keras di atas wajah aslinya. */
 function helmet(ctx: Ctx, color: string, dir: number): void {
@@ -127,7 +125,7 @@ export function drawMini(ctx: Ctx, look: Look, m: Mini, pose: MiniPose = miniPos
   limb(ctx, [[hx - 11.5, hy + 2], [hx + 11.5, hy + 2]], 3.6, look.hero ? kit.belt : '#2b2831', 2.2); if (!m.away) { ctx.fillStyle = look.hero ? kit.trim : '#cfd2d8'; ctx.fillRect(hx - 3, hy, 6, 5) }
 
   ctx.save(); ctx.translate(F.head[0], F.head[1]); ctx.rotate(F.tilt)
-  if (look.hero) { if (m.away) { ctx.translate(0, -30); ctx.scale(0.48, 0.48); headBack(ctx, look.hero, look.primary, look.skin) } else heroFace(ctx, look.hero, look.primary, look.skin, 0.375) }
+  if (look.hero) { if (m.away) { ctx.translate(0, -30); ctx.scale(0.48, 0.48); headBack(ctx, look.helm ?? look.hero, look.primary, look.skin) } else heroFace(ctx, look, 0.145) }
   else if (m.away) { if (m.helmet) { ctx.translate(0, -31); ctx.scale(0.46, 0.46); headBack(ctx, null, look.primary, look.skin) } else drawHead(ctx, look.back ? { ...look, head: look.back } : look, 0, 0, 0.55) }
   else if (m.helmet) { ctx.save(); ctx.beginPath(); ctx.rect(-27, -46, 54, 60); ctx.clip(); drawHead(ctx, look, 0, 0, 0.55); ctx.restore(); helmet(ctx, look.primary, dir) }
   else drawHead(ctx, look, 0, 0, 0.55)

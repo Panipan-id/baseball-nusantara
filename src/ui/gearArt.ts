@@ -2,7 +2,7 @@ import { GEAR, type Slot } from '../career/roster'
 import { asset } from './dom'
 export const SLOTS: Array<[Slot, string]> = [['bat', 'Bat'], ['helmet', 'Helm'], ['goggles', 'Kacamata'], ['gloves', 'Sarung'], ['belt', 'Sabuk'], ['shoes', 'Sepatu']]
 /** Warna utama dan aksen tiap barang. Bat memakai gambar dari lembar aset. */
-const TINT: Record<string, [string, string]> = { 'helmet-1': ['#c8202c', '#fff'], 'helmet-2': ['#4f6479', '#f5b92e'], 'goggles-1': ['#f4efe2', '#3fa7d6'], 'goggles-2': ['#2b2430', '#f08a24'], 'belt-1': ['#a8703a', '#e9cf9b'], 'belt-2': ['#2b2430', '#f5b92e'], 'gloves-1': ['#d9a066', '#a81f2b'], 'gloves-2': ['#1f6fa8', '#fff'], 'shoes-1': ['#c8202c', '#fff'], 'shoes-2': ['#1d7a5a', '#f5b92e'] }
+const TINT: Record<string, [string, string]> = { 'goggles-1': ['#f4efe2', '#3fa7d6'], 'goggles-2': ['#2b2430', '#f08a24'], 'belt-1': ['#a8703a', '#e9cf9b'], 'belt-2': ['#2b2430', '#f5b92e'] }
 const DRAW: Record<Exclude<Slot, 'bat'>, (a: string, b: string) => string> = {
   helmet: (a, b) => `<path fill="${a}" d="M9 40C7 20 19 8 34 8s24 11 24 28v14c0 4-9 5-11 1l-2-10H12z"/><path fill="${b}" d="M29 8.500h9l3 32h-13z"/><path fill="${a}" d="M12 38c-6 1-9 4-9 7 12 3 27 2 41-3v-5z"/><circle cx="50" cy="43" r="4" fill="#1d1526"/>`,
   goggles: (a, b) => `<path fill="none" d="M3 24l7 4M61 24l-7 4"/><path fill="${a}" d="M7 24c8-4 17-3 25 1 8-4 17-5 25-1 2 13-3 21-12 21-7 0-11-5-13-11-2 6-6 11-13 11-9 0-14-8-12-21z"/><path fill="${b}" d="M12 28c5-2 10-2 15 1-1 7-4 11-8 11-5 0-7-5-7-12zM52 28c-5-2-10-2-15 1 1 7 4 11 8 11 5 0 7-5 7-12z"/>`,
@@ -19,5 +19,9 @@ const SHADE: Record<Exclude<Slot, 'bat'>, string> = {
   gloves: dark('M40 28c4 4 6 8 5 17h3l5.500-11V20c0-2-1-3-2-3v12z') + shine('M19.500 12v12M27.500 9v12', 2.500) + sew('M17 49.500h29') + `<path stroke="#1d1526" stroke-opacity=".5" stroke-width="2" d="M22 36c5 3 12 3 18-1"/>`,
   shoes: dark('M7.500 38c14 3 31 3 50-1v7h-50z') + shine('M9 25l9 3.500', 2.500) + `<path stroke="#1d1526" stroke-width="3" d="M11 53.500v3M20 53.500v3M42 53.500v3M52 53.500v3"/><path fill="#fff" fill-opacity=".9" d="M11 40c8-1 14-4 19-9-2 7-8 11-19 12z"/>`,
 }
-export function gearArt(id: string): string { const g = GEAR.find((x) => x.id === id)!; return g.slot === 'bat' ? `<img class="g-bat" src="${asset(`heroes/${id}`)}" alt="">` : gearShape(g.slot, ...TINT[id]!) }
-export const gearShape = (s: Slot, a = '#d8c7a0', b = '#f3e6c8'): string => (s === 'bat' ? `<img class="g-bat" src="${asset('heroes/bat-nusantara')}" alt="">` : `<svg class="g-svg" viewBox="0 0 64 64" aria-hidden="true"><g stroke="#1d1526" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">${DRAW[s](a, b)}</g><g fill="none" stroke-linecap="round" stroke-linejoin="round">${SHADE[s]}</g></svg>`)
+const FOLDER: Partial<Record<Slot, string>> = { helmet: 'helm', gloves: 'sarung', shoes: 'sepatu' }
+export function gearArt(id: string): string {
+  const g = GEAR.find((x) => x.id === id)!
+  return g.slot === 'bat' ? `<img class="g-bat" src="${asset(`heroes/${id}`)}" alt="">` : g.art ? `<img class="g-pic" src="${asset(`gear/${FOLDER[g.slot]}-${g.art}`)}" alt="">` : gearShape(g.slot, ...TINT[id]!)
+}
+export const gearShape = (s: Slot, a = '#d8c7a0', b = '#f3e6c8'): string => (s === 'bat' ? `<img class="g-bat" src="${asset('heroes/bat-timnas')}" alt="">` : `<svg class="g-svg" viewBox="0 0 64 64" aria-hidden="true"><g stroke="#1d1526" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">${DRAW[s](a, b)}</g><g fill="none" stroke-linecap="round" stroke-linejoin="round">${SHADE[s]}</g></svg>`)

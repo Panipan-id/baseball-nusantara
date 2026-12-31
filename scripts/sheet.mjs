@@ -5,7 +5,7 @@ export async function loadSheet(file) {
   return { data, w: info.width, h: info.height }
 }
 /** Flood fill latar dari tepi. `isBg` memutuskan piksel latar berdasarkan r,g,b. */
-export function keyOut(img, isBg, pocketBg) {
+export function keyOut(img, isBg, pocketBg, grow) {
   const { data, w, h } = img
   const bg = new Uint8Array(w * h)
   const stack = []
@@ -19,7 +19,9 @@ export function keyOut(img, isBg, pocketBg) {
     if (i >= w) push(i - w)
     if (i < w * (h - 1)) push(i + w)
   }
-  if (pocketBg) for (let i = 0; i < w * h; i++) if (pocketBg(data[i * 4], data[i * 4 + 1], data[i * 4 + 2], (i / w) | 0, i % w)) bg[i] = 1
+  if (pocketBg) for (let i = 0; i < w * h; i++) if (pocketBg(data[i * 4], data[i * 4 + 1], data[i * 4 + 2], (i / w) | 0, i % w)) { bg[i] = 1; if (grow?.((i / w) | 0)) stack.push(i) }
+  // `grow`: celah latar di dalam gambar ikut dibersihkan sampai bertemu garis tokoh.
+  while (stack.length) { const i = stack.pop(), x = i % w; if (x > 0) push(i - 1); if (x < w - 1) push(i + 1); if (i >= w) push(i - w); if (i < w * (h - 1)) push(i + w) }
   const out = Buffer.from(data)
   for (let i = 0; i < w * h; i++) {
     if (bg[i]) { out[i * 4 + 3] = 0; continue }

@@ -87,7 +87,7 @@ export class BatterScene extends Phaser.Scene {
     const v = this.view, d = v.director, now = d.clock.now(), t = d.turn, r = d.runner
     if (!t || !r) { if (v.attract) this.idleBatter(ctx, now); return }
     const s = t.state
-    const key = `${s.id}:${s.side}:${t.batter.id}:${v.avatar.hero}${v.avatar.color}${v.avatar.bat}`
+    const key = `${s.id}:${s.side}:${t.batter.id}:${v.avatar.hero}${v.avatar.color}${v.avatar.bat}${v.avatar.helm}${v.avatar.gloves}${v.avatar.shoes}`
     if (this.looks?.key !== key || !this.looks.pitcher.head) { const l = looksFor(s, v.avatar); this.looks = { key, batter: l.batter(t.batter.id), pitcher: l.defense[0]!, field: l.defense } }
     const { batter: bl, pitcher: pl } = this.looks
     const o = d.outcome, hand: Hand = t.batter.hand, grade = o?.verdict.grade
@@ -171,7 +171,7 @@ export class BatterScene extends Phaser.Scene {
     ctx.globalAlpha = 1
   }
   private ring(ctx: Ctx, now: number): void {
-    const d = this.view.director, r = d.runner!, t = d.turn!, p = zoneToScreen(t.plan), w = windowsFor(t.batter.contact)
+    const d = this.view.director, r = d.runner!, t = d.turn!, p = zoneToScreen(t.plan), w = windowsFor(t.batter.contact, t.batter.perk)
     const k = (now - r.releaseAt) / (r.ideal - r.releaseAt), off = now - r.ideal, inside = inZone(t.plan), assist = t.assist
     const rad = Math.max(8, 112 + (26 - 112) * k), fade = off > 0 ? 1 - clamp01(off / (w.edge * 1.1)) : 1
     if (fade <= 0) return

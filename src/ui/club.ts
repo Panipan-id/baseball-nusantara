@@ -7,10 +7,11 @@ import { AVATAR_ID } from '../career/roster'
 import type { Player } from '../core/types'
 import type { SaveData } from '../storage/save'
 import { asset, close, esc } from './dom'
+import { figure } from './figure'
 import { ATTR_NAME, coin, num, rankChip, starTag } from './home'
 import { clubImg } from './modes'
 
-const body = (c: Career, p: Player): string => asset(p.id === AVATAR_ID ? `heroes/${c.profile.hero}` : faceArt(p.look))
+const body = (c: Career, p: Player): string => p.id === AVATAR_ID ? figure(c.profile.hero) : asset(faceArt(p.look))
 const mean = (list: Player[], k: 'contact' | 'power' | 'speed'): number => Math.round(list.reduce((a, p) => a + p[k], 0) / list.length)
 const meters = (p: { contact: number; power: number; speed: number }): string => `<ul class="meters">${(['contact', 'power', 'speed'] as const).map((k) => `<li><i class="at-${k}">${ATTR_NAME[k][0]}</i><span>${ATTR_NAME[k]}</span><em style="--v:${p[k]}%"></em><b>${p[k]}</b></li>`).join('')}</ul>`
 

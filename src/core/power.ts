@@ -32,9 +32,9 @@ export function boosted(b: Player, id: BoostId | null): Player {
 export const spendsBoost = (o: Pick<Outcome, 'kind' | 'verdict'>): boolean => o.kind === 'PLAY' || o.verdict.grade === 'MISS'
 
 /** Isi meter dari keputusan avatar. Bola yang memakai bantuan tidak mengisi meter. */
-export function chargeUp(p: PowerState, o: Outcome): PowerState {
+export function chargeUp(p: PowerState, o: Outcome, extra = 0): PowerState {
   const g = o.verdict.grade, used = p.armed != null && spendsBoost(o)
   const combo = g === 'MISS' || g === 'CALLED_STRIKE' ? 0 : g === 'FOUL' ? p.combo : p.combo + 1
   const gain = used ? 0 : POWER.gain[g] + (combo > p.combo ? POWER.comboBonus * Math.min(p.combo, POWER.comboMax) : 0) + (o.plan?.jurus && (g === 'GOOD' || g === 'PERFECT') ? RIVAL.counter : 0)
-  return { charge: Math.min(POWER.max, p.charge + gain), combo, armed: used ? null : p.armed }
+  return { charge: Math.min(POWER.max, p.charge + (extra ? Math.round(gain * (1 + extra)) : gain)), combo, armed: used ? null : p.armed }
 }

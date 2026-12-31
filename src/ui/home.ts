@@ -10,7 +10,9 @@ import { maxEnergy, readyPrograms } from '../career/gym'
 import { AVATAR_ID, type Attr, type Slot } from '../career/roster'
 import { myScore, standings, winnerOf } from '../career/season'
 import type { SaveData } from '../storage/save'
+import { ONLINE } from '../data/online'
 import { asset, esc } from './dom'
+import { figure } from './figure'
 import { halfName } from './hud'
 import { LEVEL_BADGE, MODE_NAME, clubImg } from './modes'
 import { stageName } from './screens'
@@ -20,6 +22,7 @@ const STAR = 'M12 2l3 6.6 7.1.8-5.3 4.9 1.5 7.1L12 17.8 5.7 21.4l1.5-7.1L1.9 9.4
 export const coin = '<svg class="coin" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="14" fill="#f5b92e" stroke="#1d1526" stroke-width="2.6"/><circle cx="16" cy="16" r="9.6" fill="none" stroke="#a86a0c" stroke-width="1.6"/><path d="M11.500 9q4.500 7 0 14M20.500 9q-4.500 7 0 14" fill="none" stroke="#a81f2b" stroke-width="2" stroke-linecap="round"/></svg>'
 export const bolt = '<svg class="bolt" viewBox="0 0 32 32" aria-hidden="true"><path d="M19 2L6 18h8l-3 12 15-18h-9z" fill="#ffd84a" stroke="#1d1526" stroke-width="2.6" stroke-linejoin="round"/></svg>'
 const ICON: Record<string, string> = {
+  account: '<circle cx="12" cy="8" r="4"/><path d="M4 20c1-4.500 4-6.500 8-6.500s7 2 8 6.500"/>',
   full: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>', settings: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.200"/><circle cx="9" cy="17" r="2.200"/>',
 }
 export const clock = (ms: number): string => { const s = Math.ceil(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` }
@@ -40,7 +43,7 @@ function strip(c: SaveData['career'] & object, shift: number): string {
   const from = Math.max(0, Math.min(mine.length - 5, at - 2 + shift)), view = mine.slice(from, from + 5)
   return `<div class="strip"><button class="arrow" data-act="strip" data-v="-1" aria-label="Laga sebelumnya" ${from === 0 ? 'disabled' : ''}>◀</button>${view.map((f) => { const opp = f.home === me ? f.away : f.home, w = f.score ? winnerOf(f) === me : null; return `<button class="fx ${f === next ? 'now' : ''} ${w == null ? '' : w ? 'win' : 'lose'}" data-act="${f === next ? 'career' : 'season'}" data-v="${f.round}" aria-label="${stageName(f)}, ${f.home === me ? 'lawan' : 'tandang ke'} ${clubById(opp).name}${w == null ? '' : `, ${w ? 'menang' : 'kalah'} ${myScore(f, me)}`}"><small aria-hidden="true">${f.home === me ? 'vs' : 'di'}</small>${clubImg(opp)}${w == null ? '' : `<em>${myScore(f, me)}</em>`}</button>` }).join('')}<button class="arrow" data-act="strip" data-v="1" aria-label="Laga berikutnya" ${from + 5 >= mine.length ? 'disabled' : ''}>▶</button></div>`
 }
-export function home(s: SaveData, statTab: 'musim' | 'total', shift: number): string {
+export function home(s: SaveData, statTab: 'musim' | 'total', shift: number, signedIn = false): string {
   const c = s.career!, p = c.profile, a = s.active, f = nextFixture(c), rows = standings(c.fixtures), ix = rows.findIndex((r) => r.club === p.clubId)
   const st = statTab === 'musim' ? seasonStats(c) : c.total, me = squadPlayer(c, AVATAR_ID)
   const icon = (act: string, k: string, label: string): string => `<button class="ico" data-act="${act}"><svg viewBox="0 0 24 24" aria-hidden="true">${ICON[k]}</svg><span>${label}</span></button>`
@@ -53,12 +56,12 @@ export function home(s: SaveData, statTab: 'musim' | 'total', shift: number): st
   const mate = c.lineup.find((id) => id !== AVATAR_ID)!
   const big = (act: string, art: string, label: string): string => `<button class="tile" data-act="${act}"><img src="${asset(art)}" alt=""><span>${label}</span></button>`
   const status = f ? `${stageName(f)}, ${LEVEL_NAME[c.level]} musim ${c.season}` : `${c.champion === p.clubId ? 'Anda juara!' : `${clubById(c.champion!).name} juara.`} ${c.finalist && c.level !== 'nasional' ? `Naik ke ${LEVEL_NAME[LEVELS[LEVELS.indexOf(c.level) + 1]!]}.` : ''}`
-  return `<section class="home"><div class="home-bg" style="background-image:url(${asset(`stadiums/${clubById(p.clubId).stadium}`)})"></div><header><img class="league-badge" src="${asset(`badges/${LEVEL_BADGE[c.level]}`)}" alt="${LEVEL_NAME[c.level]}">${wallet(s)}<nav class="icons" aria-label="Menu">${canFullscreen() ? icon('fullscreen', 'full', 'Layar') : ''}${icon('settings', 'settings', 'Atur')}</nav></header>
+  return `<section class="home"><div class="home-bg" style="background-image:url(${asset(`stadiums/${clubById(p.clubId).stadium}`)})"></div><header><img class="league-badge" src="${asset(`badges/${LEVEL_BADGE[c.level]}`)}" alt="${LEVEL_NAME[c.level]}">${wallet(s)}<nav class="icons" aria-label="Menu">${canFullscreen() ? icon('fullscreen', 'full', 'Layar') : ''}${ONLINE ? icon('account', 'account', signedIn ? 'Akun' : 'Masuk') : ''}${icon('settings', 'settings', 'Atur')}</nav></header>
   ${line}${quests}
   <button class="gym-btn" data-act="gym"><img src="${asset('people/staf-speed')}" alt=""><b>Gym</b>${readyPrograms(c, Date.now()).length ? '<em aria-label="Hasil latihan siap diambil">!</em>' : ''}</button>
-  <div class="hero-stand"><img src="${asset(`heroes/${p.hero}`)}" alt="Avatar ${esc(p.name)}"></div>
+  <div class="hero-stand"><img src="${figure(p.hero)}" alt="Avatar ${esc(p.name)}"></div>
   <aside class="card-me"><button class="who" data-act="profile">${clubImg(p.clubId)}<b>${esc(p.name)}</b></button><div class="seg" role="group" aria-label="Rentang statistik">${(['musim', 'total'] as const).map((k) => `<button data-act="stat-tab" data-v="${k}" aria-pressed="${statTab === k}">${k === 'musim' ? 'Musim' : 'Total'}</button>`).join('')}</div><dl>${([['Nilai', overall(me)], ['AVG', avg(st)], ['HR', st.hr], ['RBI', st.rbi], ['Hit', st.h]] as const).map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>${c.points ? `<button class="pts" data-act="train-tab">+${c.points} poin latihan</button>` : ''}</aside>
-  <div class="dock"><button class="go" data-act="${a ? 'resume-match' : 'play'}" aria-label="${a ? 'Lanjutkan laga' : 'Main'}"><img src="${asset('heroes/bat-garuda')}" alt=""><img src="${asset('heroes/bat-nusantara')}" alt=""><span>${a ? 'Lanjut!' : 'Ayo Main!'}</span>${a ? `<small>${MODE_NAME[a.kind]} ${score(a.state, 0)}–${score(a.state, 1)}, ${halfName(a.state)}</small>` : ''}</button>
+  <div class="dock"><button class="go" data-act="${a ? 'resume-match' : 'play'}" aria-label="${a ? 'Lanjutkan laga' : 'Main'}"><img src="${asset('heroes/bat-garuda')}" alt=""><img src="${asset('heroes/bat-timnas')}" alt=""><span>${a ? 'Lanjut!' : 'Ayo Main!'}</span>${a ? `<small>${MODE_NAME[a.kind]} ${score(a.state, 0)}–${score(a.state, 1)}, ${halfName(a.state)}</small>` : ''}</button>
     <div class="next-bar"><p>${status}</p>${f ? strip(c, shift) : `<button class="btn gold" data-act="season-next">Mulai musim ${c.season + 1}</button>`}</div>
     <div class="rank-box"><small>Peringkat</small><b>${ix + 1}</b></div><div class="goals"><small>Target musim</small><div>${goal('hit', 'Hit')}${goal('hr', 'HR')}</div></div><div class="score-box"><small>Skor</small><b>${num(careerScore(c))}</b></div>
     ${cards}<nav class="tiles" aria-label="Menu utama">${big('shop', 'packs/heroes', 'Toko')}${big('season', 'badges/liga-utama', 'Klasemen')}${big('squad', faceArt(squadPlayer(c, mate).look), 'Skuad')}${big('shelf', 'badges/spesial', 'Lemari piala')}</nav></div></section>`
